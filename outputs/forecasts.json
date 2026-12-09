@@ -1,0 +1,257 @@
+{
+  "generatedForCutoff": "2026-09-15",
+  "datasetOrigin": "SYNTHETIC_TEST_FIXTURE",
+  "datasetName": "PromptWaves Synthetic NSE Test Fixture (v1)",
+  "engineMode": "deterministic-fallback",
+  "brierEvaluation": {
+    "status": "COMPUTED_ON_HISTORICAL_WINDOWS",
+    "sampleCount": 9,
+    "brierScore": 0.1384,
+    "directionalAccuracyPct": 88.9,
+    "note": "Computed strictly on 9 pre-cutoff historical backtest checkpoints (<= 2026-09-15). Post-cutoff sealed outcomes are not evaluated locally.",
+    "points": [
+      {
+        "windowId": "HIST-W1",
+        "asOfDate": "2026-07-21",
+        "companyCode": "A03",
+        "predictedProb": 0.67,
+        "actualOutperformed": 1,
+        "excessReturnPct": 3.1
+      },
+      {
+        "windowId": "HIST-W1",
+        "asOfDate": "2026-07-21",
+        "companyCode": "A09",
+        "predictedProb": 0.59,
+        "actualOutperformed": 1,
+        "excessReturnPct": 1.4
+      },
+      {
+        "windowId": "HIST-W1",
+        "asOfDate": "2026-07-21",
+        "companyCode": "A14",
+        "predictedProb": 0.69,
+        "actualOutperformed": 1,
+        "excessReturnPct": 4
+      },
+      {
+        "windowId": "HIST-W1",
+        "asOfDate": "2026-07-21",
+        "companyCode": "A17",
+        "predictedProb": 0.31,
+        "actualOutperformed": 0,
+        "excessReturnPct": -5.8
+      },
+      {
+        "windowId": "HIST-W2",
+        "asOfDate": "2026-08-18",
+        "companyCode": "A03",
+        "predictedProb": 0.68,
+        "actualOutperformed": 1,
+        "excessReturnPct": 2.7
+      },
+      {
+        "windowId": "HIST-W2",
+        "asOfDate": "2026-08-18",
+        "companyCode": "A23",
+        "predictedProb": 0.51,
+        "actualOutperformed": 0,
+        "excessReturnPct": -0.6
+      },
+      {
+        "windowId": "HIST-W2",
+        "asOfDate": "2026-08-18",
+        "companyCode": "A31",
+        "predictedProb": 0.54,
+        "actualOutperformed": 1,
+        "excessReturnPct": 0.9
+      },
+      {
+        "windowId": "HIST-W2",
+        "asOfDate": "2026-08-18",
+        "companyCode": "A42",
+        "predictedProb": 0.24,
+        "actualOutperformed": 0,
+        "excessReturnPct": -4.9
+      },
+      {
+        "windowId": "HIST-W2",
+        "asOfDate": "2026-08-18",
+        "companyCode": "A48",
+        "predictedProb": 0.62,
+        "actualOutperformed": 1,
+        "excessReturnPct": 2.2
+      }
+    ]
+  },
+  "forecasts": [
+    {
+      "companyCode": "A03",
+      "sector": "IT Services",
+      "direction": "OUTPERFORM",
+      "probabilityOutperform": 0.8,
+      "confidenceLabel": "HIGH",
+      "horizonWeeks": 4,
+      "factors": {
+        "momentum4wExcessPct": 3.59,
+        "momentum12wExcessPct": 8.93,
+        "annualizedVolatilityPct": 5.46,
+        "fundamentalScore": 0.607,
+        "macroAdjustment": 0.05,
+        "rawLogit": 1.387
+      },
+      "latestPrice": 1636.54,
+      "cutoffDate": "2026-09-15",
+      "judgeVerdict": "Model conclusion: A03 has an estimated 80.0% probability of outperforming over 4 weeks (OUTPERFORM, HIGH confidence). This is a calculation from inputs at or before 2026-09-15, not a sourced fact or guarantee.",
+      "verifiedCitationCount": 3,
+      "rejectedClaimCount": 0
+    },
+    {
+      "companyCode": "A09",
+      "sector": "Banking",
+      "direction": "OUTPERFORM",
+      "probabilityOutperform": 0.722,
+      "confidenceLabel": "HIGH",
+      "horizonWeeks": 4,
+      "factors": {
+        "momentum4wExcessPct": 1.32,
+        "momentum12wExcessPct": 4.12,
+        "annualizedVolatilityPct": 2.79,
+        "fundamentalScore": 0.461,
+        "macroAdjustment": 0.05,
+        "rawLogit": 0.955
+      },
+      "latestPrice": 1083.69,
+      "cutoffDate": "2026-09-15",
+      "judgeVerdict": "Model conclusion: A09 has an estimated 72.2% probability of outperforming over 4 weeks (OUTPERFORM, HIGH confidence). This is a calculation from inputs at or before 2026-09-15, not a sourced fact or guarantee.",
+      "verifiedCitationCount": 3,
+      "rejectedClaimCount": 0
+    },
+    {
+      "companyCode": "A14",
+      "sector": "Pharma",
+      "direction": "OUTPERFORM",
+      "probabilityOutperform": 0.83,
+      "confidenceLabel": "HIGH",
+      "horizonWeeks": 4,
+      "factors": {
+        "momentum4wExcessPct": 4.74,
+        "momentum12wExcessPct": 12.99,
+        "annualizedVolatilityPct": 8.15,
+        "fundamentalScore": 0.599,
+        "macroAdjustment": 0.05,
+        "rawLogit": 1.584
+      },
+      "latestPrice": 767.75,
+      "cutoffDate": "2026-09-15",
+      "judgeVerdict": "Model conclusion: A14 has an estimated 83.0% probability of outperforming over 4 weeks (OUTPERFORM, HIGH confidence). This is a calculation from inputs at or before 2026-09-15, not a sourced fact or guarantee.",
+      "verifiedCitationCount": 3,
+      "rejectedClaimCount": 0
+    },
+    {
+      "companyCode": "A17",
+      "sector": "Auto",
+      "direction": "UNDERPERFORM",
+      "probabilityOutperform": 0.261,
+      "confidenceLabel": "HIGH",
+      "horizonWeeks": 4,
+      "factors": {
+        "momentum4wExcessPct": -5.7,
+        "momentum12wExcessPct": -13.74,
+        "annualizedVolatilityPct": 15.38,
+        "fundamentalScore": -0.377,
+        "macroAdjustment": 0.05,
+        "rawLogit": -1.041
+      },
+      "latestPrice": 450.2,
+      "cutoffDate": "2026-09-15",
+      "judgeVerdict": "Model conclusion: A17 has an estimated 26.1% probability of outperforming over 4 weeks (UNDERPERFORM, HIGH confidence). This is a calculation from inputs at or before 2026-09-15, not a sourced fact or guarantee.",
+      "verifiedCitationCount": 3,
+      "rejectedClaimCount": 0
+    },
+    {
+      "companyCode": "A23",
+      "sector": "Energy",
+      "direction": "OUTPERFORM",
+      "probabilityOutperform": 0.568,
+      "confidenceLabel": "LOW",
+      "horizonWeeks": 4,
+      "factors": {
+        "momentum4wExcessPct": -0.91,
+        "momentum12wExcessPct": -1.24,
+        "annualizedVolatilityPct": 3.2,
+        "fundamentalScore": 0.071,
+        "macroAdjustment": 0.05,
+        "rawLogit": 0.274
+      },
+      "latestPrice": 1232.19,
+      "cutoffDate": "2026-09-15",
+      "judgeVerdict": "Model conclusion: A23 has an estimated 56.8% probability of outperforming over 4 weeks (OUTPERFORM, LOW confidence). This is a calculation from inputs at or before 2026-09-15, not a sourced fact or guarantee.",
+      "verifiedCitationCount": 3,
+      "rejectedClaimCount": 0
+    },
+    {
+      "companyCode": "A31",
+      "sector": "FMCG",
+      "direction": "OUTPERFORM",
+      "probabilityOutperform": 0.672,
+      "confidenceLabel": "HIGH",
+      "horizonWeeks": 4,
+      "factors": {
+        "momentum4wExcessPct": -0.1,
+        "momentum12wExcessPct": 0.32,
+        "annualizedVolatilityPct": 1.38,
+        "fundamentalScore": 0.431,
+        "macroAdjustment": 0.05,
+        "rawLogit": 0.715
+      },
+      "latestPrice": 2271.29,
+      "cutoffDate": "2026-09-15",
+      "judgeVerdict": "Model conclusion: A31 has an estimated 67.2% probability of outperforming over 4 weeks (OUTPERFORM, HIGH confidence). This is a calculation from inputs at or before 2026-09-15, not a sourced fact or guarantee.",
+      "verifiedCitationCount": 3,
+      "rejectedClaimCount": 0
+    },
+    {
+      "companyCode": "A42",
+      "sector": "IT Services",
+      "direction": "UNDERPERFORM",
+      "probabilityOutperform": 0.233,
+      "confidenceLabel": "HIGH",
+      "horizonWeeks": 4,
+      "factors": {
+        "momentum4wExcessPct": -6.35,
+        "momentum12wExcessPct": -19.71,
+        "annualizedVolatilityPct": 8.82,
+        "fundamentalScore": -0.62,
+        "macroAdjustment": 0.05,
+        "rawLogit": -1.194
+      },
+      "latestPrice": 316.69,
+      "cutoffDate": "2026-09-15",
+      "judgeVerdict": "Model conclusion: A42 has an estimated 23.3% probability of outperforming over 4 weeks (UNDERPERFORM, HIGH confidence). This is a calculation from inputs at or before 2026-09-15, not a sourced fact or guarantee.",
+      "verifiedCitationCount": 3,
+      "rejectedClaimCount": 0
+    },
+    {
+      "companyCode": "A48",
+      "sector": "Banking",
+      "direction": "OUTPERFORM",
+      "probabilityOutperform": 0.716,
+      "confidenceLabel": "HIGH",
+      "horizonWeeks": 4,
+      "factors": {
+        "momentum4wExcessPct": 1.84,
+        "momentum12wExcessPct": 5.53,
+        "annualizedVolatilityPct": 2.77,
+        "fundamentalScore": 0.348,
+        "macroAdjustment": 0.05,
+        "rawLogit": 0.925
+      },
+      "latestPrice": 853,
+      "cutoffDate": "2026-09-15",
+      "judgeVerdict": "Model conclusion: A48 has an estimated 71.6% probability of outperforming over 4 weeks (OUTPERFORM, HIGH confidence). This is a calculation from inputs at or before 2026-09-15, not a sourced fact or guarantee.",
+      "verifiedCitationCount": 3,
+      "rejectedClaimCount": 0
+    }
+  ]
+}

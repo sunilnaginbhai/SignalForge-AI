@@ -1,0 +1,100 @@
+{
+  "generatedAtCutoff": "2026-09-15",
+  "paperTradingOnly": true,
+  "isInvestmentAdvice": false,
+  "positionLimitPct": 20,
+  "sectorLimitPct": 35,
+  "minCashReservePct": 10,
+  "maxStressDrawdownLimitPct": 18,
+  "cashReservePct": 13.13,
+  "expectedPortfolioVolatilityPct": 3.88,
+  "stressTestDrawdownPct": 9.33,
+  "withinAllGuardrails": true,
+  "allocations": [
+    {
+      "companyCode": "A14",
+      "sector": "Pharma",
+      "weightPct": 20,
+      "probabilityOutperform": 0.83,
+      "annualizedVolatilityPct": 8.15,
+      "rationale": "83.0% outperform prob, 8.2% ann. vol; capped at 20% pos / 35% sector."
+    },
+    {
+      "companyCode": "A03",
+      "sector": "IT Services",
+      "weightPct": 20,
+      "probabilityOutperform": 0.8,
+      "annualizedVolatilityPct": 5.46,
+      "rationale": "80.0% outperform prob, 5.5% ann. vol; capped at 20% pos / 35% sector."
+    },
+    {
+      "companyCode": "A09",
+      "sector": "Banking",
+      "weightPct": 15.35,
+      "probabilityOutperform": 0.722,
+      "annualizedVolatilityPct": 2.79,
+      "rationale": "72.2% outperform prob, 2.8% ann. vol; capped at 20% pos / 35% sector."
+    },
+    {
+      "companyCode": "A48",
+      "sector": "Banking",
+      "weightPct": 14.93,
+      "probabilityOutperform": 0.716,
+      "annualizedVolatilityPct": 2.77,
+      "rationale": "71.6% outperform prob, 2.8% ann. vol; capped at 20% pos / 35% sector."
+    },
+    {
+      "companyCode": "A31",
+      "sector": "FMCG",
+      "weightPct": 11.89,
+      "probabilityOutperform": 0.672,
+      "annualizedVolatilityPct": 1.38,
+      "rationale": "67.2% outperform prob, 1.4% ann. vol; capped at 20% pos / 35% sector."
+    },
+    {
+      "companyCode": "A23",
+      "sector": "Energy",
+      "weightPct": 4.7,
+      "probabilityOutperform": 0.568,
+      "annualizedVolatilityPct": 3.2,
+      "rationale": "56.8% outperform prob, 3.2% ann. vol; capped at 20% pos / 35% sector."
+    }
+  ],
+  "sectorExposures": [
+    {
+      "sector": "Banking",
+      "weightPct": 30.28,
+      "limitPct": 35,
+      "withinLimit": true
+    },
+    {
+      "sector": "Pharma",
+      "weightPct": 20,
+      "limitPct": 35,
+      "withinLimit": true
+    },
+    {
+      "sector": "IT Services",
+      "weightPct": 20,
+      "limitPct": 35,
+      "withinLimit": true
+    },
+    {
+      "sector": "FMCG",
+      "weightPct": 11.89,
+      "limitPct": 35,
+      "withinLimit": true
+    },
+    {
+      "sector": "Energy",
+      "weightPct": 4.7,
+      "limitPct": 35,
+      "withinLimit": true
+    }
+  ],
+  "disclosures": [
+    "PAPER PORTFOLIO ONLY — virtual allocations for hackathon research and educational evaluation; no real capital or brokerage execution.",
+    "NOT INVESTMENT ADVICE — outputs reflect quantitative & cited document analysis up to cutoff date T and carry no guaranteed returns.",
+    "RISK LIMITS ENFORCED — max 20% per position, max 35% per sector, min 10% cash buffer, and <= 18% stress drawdown."
+  ]
+}
