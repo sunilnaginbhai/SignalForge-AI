@@ -279,17 +279,24 @@ export function parseYahooFinanceCsv(csvText: string): MarketDataset {
     throw new Error('Yahoo CSV validation failed: the file contains inconsistent Source attributions.');
   }
 
-  const allDates = [...new Set([...grouped.values()].flatMap((rows) => rows.map((row) => row.date)))].sort();
+  const rowsByDate = new Map<string, ParsedRow[]>();
+  for (const rows of grouped.values()) {
+    for (const row of rows) {
+      const dateRows = rowsByDate.get(row.date) ?? [];
+      dateRows.push(row);
+      rowsByDate.set(row.date, dateRows);
+    }
+  }
+  const allDates = [...rowsByDate.keys()].sort();
   const benchmarkCloseByDate = new Map<string, number>();
   const previousBySymbol = new Map<string, ParsedRow>();
   let benchmarkClose = 100;
   let previousDate: string | undefined;
   for (const date of allDates) {
     const dailyReturns: number[] = [];
-    for (const [symbol, rows] of grouped) {
-      const current = rows.find((row) => row.date === date);
-      if (!current) continue;
-      const previous = previousBySymbol.get(symbol);
+    const dateRows = rowsByDate.get(date) ?? [];
+    for (const current of dateRows) {
+      const previous = previousBySymbol.get(current.symbol);
       if (previous && previous.date === previousDate) {
         dailyReturns.push((current.close - previous.close) / previous.close);
       }
@@ -299,9 +306,8 @@ export function parseYahooFinanceCsv(csvText: string): MarketDataset {
       benchmarkClose *= 1 + meanReturn;
     }
     benchmarkCloseByDate.set(date, Number(benchmarkClose.toFixed(6)));
-    for (const [symbol, rows] of grouped) {
-      const current = rows.find((row) => row.date === date);
-      if (current) previousBySymbol.set(symbol, current);
+    for (const current of dateRows) {
+      previousBySymbol.set(current.symbol, current);
     }
     previousDate = date;
   }

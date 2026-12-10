@@ -7,13 +7,12 @@ visible without competing with analysis.
 
 ## First visit
 
-The product opens on a public-facing landing page before entering the research
-workspace. The hero pairs a direct description of the historical research
-product with a laptop-framed screenshot of the real dashboard. The primary
-action opens the existing workspace; the screenshot and page copy clearly
-distinguish historical paper research from live market data or trading.
-Capabilities explain forecasts, source checks, and risk controls without
-claiming performance, publisher authentication, or investment outcomes.
+The product opens directly on the research workspace so hackathon reviewers
+can inspect the data, forecasts, and evidence without an extra step. The
+separate landing page remains available from the dashboard's home control for
+later marketing work. Any product copy must distinguish historical paper
+research from live market data or trading and must not claim performance or
+publisher authentication.
 
 Use the established navy, blue, and quiet mineral surfaces to connect the
 landing page to the terminal. Keep the hero left-aligned and editorial: product

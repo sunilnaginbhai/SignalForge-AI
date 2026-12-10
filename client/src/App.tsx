@@ -238,7 +238,7 @@ function downloadResearchReport(
     `### Judge synthesis`,
     escapeMarkdown(debate.judgeVerdict),
     '',
-    '## Verified claims',
+    '## Claims passing local citation checks',
     '',
     ...(debate.verifiedClaims.length
       ? debate.verifiedClaims.flatMap((claim) => [
@@ -704,12 +704,12 @@ function ResearchWorkspace({ onReturnHome }: { onReturnHome: () => void }) {
                 <table className="data-table watchlist-table">
                   <thead>
                     <tr>
-                      <th><button type="button" onClick={() => chooseSort('code')}>Security <SortIcon selected={sortKey === 'code'} ascending={sortAscending} /></button></th>
-                      <th><button type="button" onClick={() => chooseSort('sector')}>Sector <SortIcon selected={sortKey === 'sector'} ascending={sortAscending} /></button></th>
-                      <th className="watch-chart-heading">Full history</th>
-                      <th className="numeric"><button type="button" onClick={() => chooseSort('probability')}>Outperform <SortIcon selected={sortKey === 'probability'} ascending={sortAscending} /></button></th>
-                      <th className="watch-vol-heading numeric"><button type="button" onClick={() => chooseSort('volatility')}>Ann. vol <SortIcon selected={sortKey === 'volatility'} ascending={sortAscending} /></button></th>
-                      <th className="watch-direction-heading"><button type="button" onClick={() => chooseSort('direction')}>View <SortIcon selected={sortKey === 'direction'} ascending={sortAscending} /></button></th>
+                      <th scope="col" aria-sort={sortKey === 'code' ? (sortAscending ? 'ascending' : 'descending') : 'none'}><button type="button" onClick={() => chooseSort('code')}>Security <SortIcon selected={sortKey === 'code'} ascending={sortAscending} /></button></th>
+                      <th scope="col" aria-sort={sortKey === 'sector' ? (sortAscending ? 'ascending' : 'descending') : 'none'}><button type="button" onClick={() => chooseSort('sector')}>Sector <SortIcon selected={sortKey === 'sector'} ascending={sortAscending} /></button></th>
+                      <th scope="col" className="watch-chart-heading">Full history</th>
+                      <th scope="col" className="numeric" aria-sort={sortKey === 'probability' ? (sortAscending ? 'ascending' : 'descending') : 'none'}><button type="button" onClick={() => chooseSort('probability')}>Outperform <SortIcon selected={sortKey === 'probability'} ascending={sortAscending} /></button></th>
+                      <th scope="col" className="watch-vol-heading numeric" aria-sort={sortKey === 'volatility' ? (sortAscending ? 'ascending' : 'descending') : 'none'}><button type="button" onClick={() => chooseSort('volatility')}>Ann. vol <SortIcon selected={sortKey === 'volatility'} ascending={sortAscending} /></button></th>
+                      <th scope="col" className="watch-direction-heading" aria-sort={sortKey === 'direction' ? (sortAscending ? 'ascending' : 'descending') : 'none'}><button type="button" onClick={() => chooseSort('direction')}>View <SortIcon selected={sortKey === 'direction'} ascending={sortAscending} /></button></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -719,11 +719,9 @@ function ResearchWorkspace({ onReturnHome }: { onReturnHome: () => void }) {
                         <tr
                           key={item.company.code}
                           className={selected ? 'watchlist-selected' : ''}
-                          onClick={() => setSelectedCode(item.company.code)}
-                          aria-selected={selected}
                         >
                           <td>
-                            <button type="button" className="security-cell" onClick={() => setSelectedCode(item.company.code)} aria-label={`Select ${item.company.code}`}>
+                            <button type="button" className="security-cell" onClick={() => setSelectedCode(item.company.code)} aria-label={`Select ${item.company.code}`} aria-pressed={selected}>
                               <strong>{item.company.code}</strong>
                             </button>
                           </td>
@@ -974,7 +972,7 @@ function AgentResearch({
       </div>
       <div className="workspace-note">
         <ShieldCheck size={14} aria-hidden="true" />
-        Only validator-approved citations are marked verified.
+        Citations are checked against local records; publisher identity and claim truth are not independently authenticated.
       </div>
     </div>
   );
@@ -1451,7 +1449,7 @@ function Inspector({
                   </EvidenceDisclosure>
                 ))}
               </div>
-            ) : <p className="muted">No verified citations are available for this security.</p>}
+            ) : <p className="muted">No claims passed local citation checks for this security.</p>}
           </div>
 
           <div className="inspector-section audit-context">

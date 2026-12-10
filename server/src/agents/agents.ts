@@ -96,7 +96,7 @@ function buildDeterministicClaims(
     candidateClaims.push({
       claimId: nextId('BULL'),
       agent: 'BULL',
-      statement: `Verified filing states: "${quote}"`,
+      statement: `Cited filing text states: "${quote}"`,
       citation: {
         docId: filing.docId,
         source: filing.source,
@@ -111,7 +111,7 @@ function buildDeterministicClaims(
     candidateClaims.push({
       claimId: nextId('BULL'),
       agent: 'BULL',
-      statement: `Verified market update states: "${quote}"`,
+      statement: `Cited market update text states: "${quote}"`,
       citation: {
         docId: notice.docId,
         source: notice.source,
@@ -126,7 +126,7 @@ function buildDeterministicClaims(
     candidateClaims.push({
       claimId: nextId('BEAR'),
       agent: 'BEAR',
-      statement: `Verified transcript states: "${quote}"`,
+      statement: `Cited transcript text states: "${quote}"`,
       citation: {
         docId: transcript.docId,
         source: transcript.source,
@@ -141,7 +141,7 @@ function buildDeterministicClaims(
     candidateClaims.push({
       claimId: nextId('RISK'),
       agent: 'RISK',
-      statement: `Verified macro release states: "${quote}"`,
+      statement: `Cited macro release text states: "${quote}"`,
       citation: {
         docId: macro.docId,
         source: macro.source,
@@ -167,11 +167,11 @@ function buildDeterministicClaims(
     ? `Risk review: the CSV does not contain financial statements. Price-derived measures are: [${historicalMetricsDoc.docId}] "${historicalMetricsDoc.passage}"`
     : macro
     ? `Risk case, [${macro.docId}] ${macro.source} (${macro.publishedAt}): "${pickVerbatimQuote(macro)}" Position sizing also follows the portfolio risk limits.`
-    : 'Risk case: no verified macro document is available; model risk limits still apply.';
+    : 'Risk case: no macro document passed local checks; model risk limits still apply.';
 
   const fundamentalNotice = forecast.factors.fundamentalDataAvailable
     ? 'Available financial indicators contribute to the estimate.'
-    : 'Financial statement indicators are unavailable; the estimate uses price/volume-derived inputs and verified documents only.';
+    : 'Financial statement indicators are unavailable; the estimate uses price/volume-derived inputs and documents that passed local checks only.';
   const judgeVerdict = `Model estimate: ${company.code} has an uncalibrated ${(forecast.probabilityOutperform * 100).toFixed(1)}% estimated probability of outperforming the ${forecast.benchmarkLabel} over ${forecast.horizonWeeks} weeks (${forecast.direction}, ${forecast.confidenceLabel.toLowerCase()} signal strength). ${fundamentalNotice} This is a historical-data calculation through ${forecast.cutoffDate}, not a sourced fact or guarantee.`;
 
   const plainLanguageExplanation = `SignalForge's uncalibrated model estimates a ${(forecast.probabilityOutperform * 100).toFixed(0)}% chance that ${company.code} outperforms the ${forecast.benchmarkLabel} over ${forecast.horizonWeeks} weeks. This historical-data model uses price momentum, volatility, available financial indicators, and admitted evidence through ${forecast.cutoffDate}. It is not live market data or financial advice.`;
@@ -371,7 +371,7 @@ export async function runMultiAgentDebate(
 
   const fallback = buildDeterministicClaims(company, forecast, companyDocs, macroDocs);
   const llmOutput = await tryOptionalLlmDebate(company, forecast, allowedDocs);
-  const mode: EngineMode = llmOutput ? 'llm-verified' : 'deterministic-fallback';
+  const mode: EngineMode = llmOutput ? 'llm-assisted' : 'deterministic-fallback';
   const base = llmOutput ? { ...fallback, candidateClaims: llmOutput.candidateClaims } : fallback;
 
   const { verifiedClaims, rejectedClaims } = validateClaims(

@@ -3,7 +3,7 @@ export type DatasetOrigin =
   | 'SYNTHETIC_TEST_FIXTURE'
   | 'YAHOO_HISTORICAL_CSV';
 
-export type EngineMode = 'deterministic-fallback' | 'llm-verified';
+export type EngineMode = 'deterministic-fallback' | 'llm-assisted';
 
 export interface PriceBar {
   date: string; // YYYY-MM-DD in the source dataset

@@ -5,9 +5,18 @@ import path from 'node:path';
 import type { DocumentKind, MarketDataset, MarketShockInput } from '../../shared/types.js';
 import { enforceCutoffAndValidate, loadMarketDataset } from './dataset/loader.js';
 import { buildDashboardSnapshot, runMarketShockTest } from './shock/shock.js';
+import { createSnapshotCache } from './snapshotCache.js';
 
 const app = express();
 app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+
 const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0);
 if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 3) {
   throw new Error('TRUST_PROXY_HOPS must be an integer from 0 to 3.');
@@ -15,14 +24,32 @@ if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 
 app.set('trust proxy', trustProxyHops);
 
 let activeDataset: MarketDataset = loadMarketDataset();
+const getDashboardSnapshot = createSnapshotCache(buildDashboardSnapshot);
+
+const requireDatasetMutation: express.RequestHandler = (_req, res, next) => {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DATASET_MUTATION !== 'true') {
+    res.status(403).json({ error: 'Dataset mutation is disabled in production.' });
+    return;
+  }
+  next();
+};
 
 function rateLimit(limit: number, windowMs: number): express.RequestHandler {
+  const maxTrackedClients = 10_000;
   const windows = new Map<string, { startedAt: number; count: number }>();
   return (req, res, next) => {
     const now = Date.now();
     const key = req.ip || req.socket.remoteAddress || 'unknown';
     let window = windows.get(key);
-    if (!window || now - window.startedAt >= windowMs) {
+    if (window && now - window.startedAt >= windowMs) {
+      windows.delete(key);
+      window = undefined;
+    }
+    if (!window) {
+      if (windows.size >= maxTrackedClients) {
+        const oldestClient = windows.keys().next().value;
+        if (oldestClient !== undefined) windows.delete(oldestClient);
+      }
       window = { startedAt: now, count: 0 };
       windows.set(key, window);
     }
@@ -33,11 +60,6 @@ function rateLimit(limit: number, windowMs: number): express.RequestHandler {
       res.setHeader('Retry-After', String(retryAfterSeconds));
       res.status(429).json({ error: 'Request limit reached. Try again shortly.' });
       return;
-    }
-    if (windows.size > 10_000) {
-      for (const [address, entry] of windows) {
-        if (now - entry.startedAt >= windowMs) windows.delete(address);
-      }
     }
     next();
   };
@@ -111,10 +133,11 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/dashboard', async (_req, res) => {
   try {
-    const snapshot = await buildDashboardSnapshot(activeDataset);
+    const snapshot = await getDashboardSnapshot(activeDataset);
     res.json(snapshot);
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to build snapshot' });
+    console.error('Dashboard snapshot failed.', err);
+    res.status(500).json({ error: 'Failed to build dashboard snapshot.' });
   }
 });
 
@@ -126,7 +149,7 @@ app.post('/api/shock', rateLimit(8, 60_000), async (req, res) => {
       });
       return;
     }
-    const result = await runMarketShockTest(activeDataset, req.body);
+    const result = await runMarketShockTest(activeDataset, req.body, getDashboardSnapshot);
     res.json(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Shock evaluation failed';
@@ -134,31 +157,44 @@ app.post('/api/shock', rateLimit(8, 60_000), async (req, res) => {
       message.startsWith('Unknown shock target')
       ? 400
       : 500;
-    res.status(status).json({ error: message });
+    console.error('Shock evaluation failed.', err);
+    res.status(status).json({ error: status === 400 ? message : 'Shock evaluation failed.' });
   }
 });
 
-app.post('/api/dataset/reload', rateLimit(4, 60_000), async (_req, res) => {
+app.post('/api/dataset/reload', rateLimit(4, 60_000), requireDatasetMutation, async (_req, res) => {
   try {
-    activeDataset = loadMarketDataset();
-    const snapshot = await buildDashboardSnapshot(activeDataset);
+    const nextDataset = loadMarketDataset();
+    const snapshot = await getDashboardSnapshot(nextDataset);
+    activeDataset = nextDataset;
     res.json(snapshot);
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : 'Dataset reload failed' });
+    console.error('Dataset reload failed.', err);
+    res.status(500).json({ error: 'Dataset reload failed.' });
   }
 });
 
-app.post('/api/dataset/ingest', rateLimit(4, 60_000), async (req, res) => {
+app.post('/api/dataset/ingest', rateLimit(4, 60_000), requireDatasetMutation, async (req, res) => {
+  if (!isMarketDatasetPayload(req.body)) {
+    res.status(400).json({ error: 'Dataset payload is missing required dataset fields.' });
+    return;
+  }
+
+  let nextDataset: MarketDataset;
   try {
-    if (!isMarketDatasetPayload(req.body)) {
-      res.status(400).json({ error: 'Dataset payload is missing required dataset fields.' });
-      return;
-    }
-    activeDataset = enforceCutoffAndValidate(req.body);
-    const snapshot = await buildDashboardSnapshot(activeDataset);
-    res.json(snapshot);
+    nextDataset = enforceCutoffAndValidate(req.body);
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid dataset payload' });
+    return;
+  }
+
+  try {
+    const snapshot = await getDashboardSnapshot(nextDataset);
+    activeDataset = nextDataset;
+    res.json(snapshot);
+  } catch (err) {
+    console.error('Dataset snapshot failed.', err);
+    res.status(500).json({ error: 'Failed to build dashboard snapshot.' });
   }
 });
 

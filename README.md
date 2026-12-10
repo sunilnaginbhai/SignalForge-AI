@@ -57,11 +57,15 @@ OPENAI_API_KEY=
 OPENAI_BASE_URL=https://api.openai.com/v1
 LLM_MODEL=gemini-2.5-flash
 OFFICIAL_DATASET_PATH=
+ALLOW_DATASET_MUTATION=false
 ```
 
 Set `TRUST_PROXY_HOPS` only when the deployment is behind a known proxy that
 overwrites forwarded client addresses. The API accepts same-origin requests;
-it has bounded JSON bodies, per-IP request limits, and input-size checks.
+it has bounded JSON bodies, per-IP request limits, input-size checks, and
+baseline browser security headers. Dataset reload and upload endpoints are
+disabled when `NODE_ENV=production` unless `ALLOW_DATASET_MUTATION=true` is set.
+Only enable dataset mutation behind trusted access.
 
 ## Dataset input
 
@@ -99,7 +103,9 @@ The JSON contract remains the `MarketDataset` shape in `shared/types.ts`.
 Cutoff filtering, document ID checks, citation quote/provenance checks, and
 portfolio constraints apply to both formats. Historical prices retain their
 source timestamp when supplied. No retrieval timestamp is invented for local
-documents.
+documents. Dataset upload and reload remain available during local development;
+production deployments require an explicit `ALLOW_DATASET_MUTATION=true`
+override, which should only be used behind trusted access.
 
 ## Architecture
 
@@ -179,7 +185,7 @@ npm run typecheck
 npm run build
 ```
 
-Latest verified run: **23 tests passed**, server/client TypeScript checks and
+Latest verified run: **26 tests passed**, server/client TypeScript checks and
 the production build passed. `npm audit` reported zero vulnerabilities. A
 sanitized deterministic production API smoke test loaded the local historical
 CSV (10 companies; 9 Dec 2026 cutoff), returned 30/30 locally accepted claim
@@ -192,7 +198,7 @@ tests, not an external red-team or real-market evaluation.
 
 | Evaluation | Measured result | Scope / limitation |
 | --- | --- | --- |
-| Automated tests | 23 passed | Local Vitest suite across 3 test files |
+| Automated tests | 26 passed | Local Vitest suite across 4 test files |
 | Citation validation | Valid quote accepted; fabricated quote, quarantined doc, unsupported number, and forged source rejected | Hand-authored test cases; no labelled external corpus |
 | Injection tests | Plain, zero-width/confusable, hidden-markup, and base64 cases quarantined | Detector is heuristic; false-positive rate is not measured |
 | Synthetic fixture backtest | Brier `0.1384`; directional accuracy `88.9%` over 9 points | Synthetic fixture only; not calibrated or official |

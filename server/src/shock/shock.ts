@@ -107,8 +107,8 @@ export async function buildDashboardSnapshot(dataset: MarketDataset): Promise<Da
       dataWarnings: dataset.dataWarnings ?? [],
       sealedAfterCutoffNotice: dataset.sealedAfterCutoffNotice
     },
-    engineMode: analyses.every((analysis) => analysis.debate.mode === 'llm-verified')
-      ? 'llm-verified'
+    engineMode: analyses.every((analysis) => analysis.debate.mode === 'llm-assisted')
+      ? 'llm-assisted'
       : 'deterministic-fallback',
     citationMetrics: {
       candidateClaimCount,
@@ -133,7 +133,8 @@ export async function buildDashboardSnapshot(dataset: MarketDataset): Promise<Da
  */
 export async function runMarketShockTest(
   dataset: MarketDataset,
-  input: MarketShockInput
+  input: MarketShockInput,
+  loadSnapshot: (dataset: MarketDataset) => Promise<DashboardSnapshot> = buildDashboardSnapshot
 ): Promise<MarketShockResult> {
   if (input.publishedAt && !isValidDate(input.publishedAt)) {
     throw new Error(`Invalid shock date: ${input.publishedAt}. Expected YYYY-MM-DD.`);
@@ -151,7 +152,7 @@ export async function runMarketShockTest(
     throw new Error(`Unknown shock target company: ${input.companyCode}.`);
   }
 
-  const beforeSnapshot = await buildDashboardSnapshot(dataset);
+  const beforeSnapshot = await loadSnapshot(dataset);
   const eventId = `SHOCK-${Date.now().toString(36).toUpperCase()}`;
   const evaluatedAt = new Date().toISOString();
 

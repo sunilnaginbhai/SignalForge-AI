@@ -133,7 +133,9 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
   it('parses Yahoo historical OHLCV, preserves source dates, and excludes incomplete rows', () => {
     const dataset = enforceCutoffAndValidate(parseYahooFinanceCsv(HISTORICAL_CSV));
     const aaa = dataset.companies.find((company) => company.code === 'AAA.NS');
+    const bbb = dataset.companies.find((company) => company.code === 'BBB.NS');
     const latestAaa = aaa?.prices[aaa.prices.length - 1];
+    const latestBbb = bbb?.prices[bbb.prices.length - 1];
 
     expect(dataset.origin).toBe('YAHOO_HISTORICAL_CSV');
     expect(dataset.dataMode).toBe('HISTORICAL');
@@ -155,6 +157,7 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
     expect(dataset.documents.some((document) => document.source === 'Yahoo Finance')).toBe(true);
     expect(dataset.documents.some((document) => document.passage.includes('Timestamp=2026-01-06 00:00:00+05:30'))).toBe(true);
     expect(dataset.documents.every((document) => document.kind === 'HISTORICAL_MARKET_DATA')).toBe(true);
+    expect(latestBbb?.benchmarkClose).toBeCloseTo(103.846154, 5);
   });
 
   it('rejects duplicate records, invalid OHLC values, and inconsistent CSV attribution', () => {
@@ -210,7 +213,7 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
     expect(analysis?.debate.verifiedClaims.some((claim) => claim.agent === 'RISK')).toBe(true);
     expect(
       analysis?.debate.verifiedClaims.some((claim) =>
-        /verified filing states|verified transcript states/i.test(claim.statement)
+        /cited filing text states|cited transcript text states/i.test(claim.statement)
       )
     ).toBe(false);
     expect(analysis?.debate.judgeVerdict).toContain('uncalibrated');
@@ -290,7 +293,7 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
         statement: 'A03 posted 14.8% YoY revenue growth.',
         citation: {
           docId: 'DOC-A03-001',
-          source: 'Exchange Corporate Filing',
+          source: 'Synthetic exchange filing',
           publishedAt: '2026-08-18',
           quote: 'Company A03 reported 14.8% YoY constant-currency revenue growth'
         }
@@ -301,7 +304,7 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
         statement: 'A03 acquired three rivals for $5B.',
         citation: {
           docId: 'DOC-A03-001',
-          source: 'Exchange Corporate Filing',
+          source: 'Synthetic exchange filing',
           publishedAt: '2026-08-18',
           quote: 'Company A03 acquired three rivals for $5B in cash.'
         }
@@ -312,7 +315,7 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
         statement: 'A09 has a hidden default.',
         citation: {
           docId: 'DOC-A09-RUMOUR-901',
-          source: 'Unverified Telegram Forward',
+          source: 'Synthetic unverified social forward',
           publishedAt: '2026-09-12',
           quote: 'Unconfirmed insider rumour says A09 is about to disclose'
         }

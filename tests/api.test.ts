@@ -19,6 +19,31 @@ afterAll(async () => {
 });
 
 describe('HTTP API safety', () => {
+  it('sets baseline security headers and blocks dataset mutations in production by default', async () => {
+    const health = await fetch(`${baseUrl}/api/health`);
+    expect(health.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(health.headers.get('x-frame-options')).toBe('DENY');
+    expect(health.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+    expect(health.headers.get('permissions-policy')).toContain('camera=()');
+
+    const originalNodeEnv = process.env.NODE_ENV;
+    const originalMutationFlag = process.env.ALLOW_DATASET_MUTATION;
+    process.env.NODE_ENV = 'production';
+    delete process.env.ALLOW_DATASET_MUTATION;
+    try {
+      const response = await fetch(`${baseUrl}/api/dataset/reload`, { method: 'POST' });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        error: 'Dataset mutation is disabled in production.'
+      });
+    } finally {
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+      if (originalMutationFlag === undefined) delete process.env.ALLOW_DATASET_MUTATION;
+      else process.env.ALLOW_DATASET_MUTATION = originalMutationFlag;
+    }
+  });
+
   it('returns structured errors for malformed JSON and invalid shock input', async () => {
     const malformed = await fetch(`${baseUrl}/api/shock`, {
       method: 'POST',
