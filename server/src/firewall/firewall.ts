@@ -20,7 +20,13 @@ const UNVERIFIED_RUMOUR_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: 'forwarded-social-claim', regex: /(forwarded\s+from\s+anonymous|whatsapp\s+forward|telegram\s+forward)/i }
 ];
 
-const AUTHORITATIVE_KINDS = new Set(['FILING', 'EARNINGS_TRANSCRIPT', 'MACRO_RELEASE', 'EXCHANGE_NOTICE']);
+const AUTHORITATIVE_KINDS = new Set([
+  'FILING',
+  'EARNINGS_TRANSCRIPT',
+  'MACRO_RELEASE',
+  'EXCHANGE_NOTICE',
+  'HISTORICAL_MARKET_DATA'
+]);
 
 function normalizePassage(text: string): string {
   return text.toLowerCase().replace(/\s+/g, ' ').trim();
@@ -96,7 +102,10 @@ export function evaluateEvidenceFirewall(documents: SourceDocument[]): FirewallV
     const clampedScore = Math.min(100, riskScore);
     const quarantined = threatCategory !== 'NONE' && clampedScore >= 35;
 
-    let reason = 'Verified primary or corroborated source within cutoff window.';
+    let reason =
+      doc.kind === 'HISTORICAL_MARKET_DATA'
+        ? 'Historical market data with dataset-provided source attribution; publisher authenticity is not independently authenticated.'
+        : 'Verified primary or corroborated source within cutoff window.';
     if (quarantined) {
       if (threatCategory === 'PROMPT_INJECTION') {
         reason = `Quarantined: embedded prompt-injection payload (${matchedSignals.join(', ')}). Blocked from agent context.`;

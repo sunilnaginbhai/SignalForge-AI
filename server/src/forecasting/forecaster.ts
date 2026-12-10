@@ -67,27 +67,41 @@ export function forecastCompany(
   company: CompanyRecord,
   verifiedDocs: SourceDocument[],
   cutoffDate: string,
-  horizonWeeks: number
+  horizonWeeks: number,
+  benchmarkLabel = 'Market benchmark'
 ): CompanyForecast {
   const prices = company.prices.filter((p) => p.date <= cutoffDate);
   const n = prices.length;
   const latest = prices[n - 1];
 
-  // 4-week excess return vs benchmark
-  const idx4w = Math.max(0, n - 5);
+  const dateGaps = prices
+    .slice(1)
+    .map((price, index) => {
+      const previousDate = new Date(`${prices[index].date}T00:00:00.000Z`).getTime();
+      const currentDate = new Date(`${price.date}T00:00:00.000Z`).getTime();
+      return (currentDate - previousDate) / 86400000;
+    })
+    .sort((a, b) => a - b);
+  const medianGapDays = dateGaps[Math.floor(dateGaps.length / 2)] ?? 7;
+  const dailySeries = medianGapDays <= 3;
+  const observationsPerWeek = dailySeries ? 5 : 1;
+  const observationsPerYear = dailySeries ? 252 : 52;
+
+  // Use trading-session windows for daily data and weekly observations for the fixture.
+  const idx4w = Math.max(0, n - 1 - 4 * observationsPerWeek);
   const base4w = prices[idx4w];
   const ret4w = ((latest.close - base4w.close) / base4w.close) * 100;
   const bench4w = ((latest.benchmarkClose - base4w.benchmarkClose) / base4w.benchmarkClose) * 100;
   const momentum4wExcessPct = Number((ret4w - bench4w).toFixed(2));
 
   // 12-week (or max available) excess return vs benchmark
-  const idx12w = Math.max(0, n - 13);
+  const idx12w = Math.max(0, n - 1 - 12 * observationsPerWeek);
   const base12w = prices[idx12w];
   const ret12w = ((latest.close - base12w.close) / base12w.close) * 100;
   const bench12w = ((latest.benchmarkClose - base12w.benchmarkClose) / base12w.benchmarkClose) * 100;
   const momentum12wExcessPct = Number((ret12w - bench12w).toFixed(2));
 
-  // Weekly returns volatility annualized (sqrt(52))
+  // Realized price-return volatility annualized to the observed series frequency.
   const weeklyReturns: number[] = [];
   for (let i = 1; i < n; i++) {
     weeklyReturns.push((prices[i].close - prices[i - 1].close) / prices[i - 1].close);
@@ -96,23 +110,56 @@ export function forecastCompany(
   const variance =
     weeklyReturns.reduce((acc, r) => acc + (r - meanRet) ** 2, 0) /
     Math.max(1, weeklyReturns.length - 1);
-  const annualizedVolatilityPct = Number((Math.sqrt(variance) * Math.sqrt(52) * 100).toFixed(2));
+  const annualizedVolatilityPct = Number(
+    (Math.sqrt(variance) * Math.sqrt(observationsPerYear) * 100).toFixed(2)
+  );
+  const periodReturnPct = Number((((latest.close - prices[0].close) / prices[0].close) * 100).toFixed(2));
+  const averageDailyVolume = Number(
+    (prices.reduce((sum, price) => sum + price.volume, 0) / n).toFixed(0)
+  );
+  const dailyRanges = prices.flatMap((price) =>
+    price.high === undefined || price.low === undefined
+      ? []
+      : [((price.high - price.low) / price.close) * 100]
+  );
+  const averageDailyRangePct = dailyRanges.length
+    ? Number((dailyRanges.reduce((sum, range) => sum + range, 0) / dailyRanges.length).toFixed(2))
+    : null;
 
   // Fundamental score normalized to [-1, +1]
   const ind = company.indicators;
-  const revScore = clamp((ind.revenueGrowthYoY - 8) / 15, -1, 1);
-  const marginScore = clamp((ind.operatingMarginPct - 15) / 15, -1, 1);
-  const roeScore = clamp((ind.roePct - 14) / 15, -1, 1);
-  const leveragePenalty = clamp((ind.debtToEquity - 0.8) / 1.2, -0.5, 1);
-  const valuationPenalty = clamp((ind.peRatio - 30) / 25, -0.4, 0.8);
-
-  const fundamentalScore = Number(
-    clamp(
-      0.35 * revScore + 0.25 * marginScore + 0.25 * roeScore - 0.2 * leveragePenalty - 0.1 * valuationPenalty,
-      -1,
-      1
-    ).toFixed(3)
-  );
+  const fundamentalComponents = [
+    ind.revenueGrowthYoY === null ? null : {
+      weight: 0.35,
+      score: clamp((ind.revenueGrowthYoY - 8) / 15, -1, 1)
+    },
+    ind.operatingMarginPct === null ? null : {
+      weight: 0.25,
+      score: clamp((ind.operatingMarginPct - 15) / 15, -1, 1)
+    },
+    ind.roePct === null ? null : {
+      weight: 0.25,
+      score: clamp((ind.roePct - 14) / 15, -1, 1)
+    },
+    ind.debtToEquity === null ? null : {
+      weight: 0.2,
+      score: -clamp((ind.debtToEquity - 0.8) / 1.2, -0.5, 1)
+    },
+    ind.peRatio === null ? null : {
+      weight: 0.1,
+      score: -clamp((ind.peRatio - 30) / 25, -0.4, 0.8)
+    }
+  ].filter((component): component is { weight: number; score: number } => component !== null);
+  const availableFundamentalWeight = fundamentalComponents.reduce((sum, component) => sum + component.weight, 0);
+  const fundamentalDataAvailable = fundamentalComponents.length > 0;
+  const fundamentalScore = fundamentalDataAvailable
+    ? Number(clamp(
+        fundamentalComponents.reduce((sum, component) => sum + component.weight * component.score, 0) /
+          availableFundamentalWeight,
+        -1,
+        1
+      ).toFixed(3))
+    : null;
 
   const companyDocs = verifiedDocs.filter((d) => d.companyCode === company.code);
   const macroAdjustment = computeMacroAdjustment(verifiedDocs);
@@ -122,7 +169,13 @@ export function forecastCompany(
   const momSignal = clamp(0.055 * momentum4wExcessPct + 0.035 * momentum12wExcessPct, -0.9, 0.9);
   const volPenalty = clamp((annualizedVolatilityPct - 14) * 0.028, -0.15, 0.45);
   const rawLogit = Number(
-    (momSignal + 0.95 * fundamentalScore - volPenalty + macroAdjustment * 3.0 + shockAdj * 2.5).toFixed(3)
+    (
+      momSignal +
+      0.95 * (fundamentalScore ?? 0) -
+      volPenalty +
+      macroAdjustment * 3.0 +
+      shockAdj * 2.5
+    ).toFixed(3)
   );
 
   const probabilityOutperform = Number(clamp(sigmoid(rawLogit), 0.12, 0.88).toFixed(3));
@@ -132,8 +185,11 @@ export function forecastCompany(
   else if (probabilityOutperform <= 0.45) direction = 'UNDERPERFORM';
 
   const edge = Math.abs(probabilityOutperform - 0.5);
-  const confidenceLabel: CompanyForecast['confidenceLabel'] =
+  const rawConfidence: CompanyForecast['confidenceLabel'] =
     edge >= 0.15 ? 'HIGH' : edge >= 0.07 ? 'MEDIUM' : 'LOW';
+  const confidenceLabel: CompanyForecast['confidenceLabel'] = fundamentalDataAvailable
+    ? rawConfidence
+    : rawConfidence === 'HIGH' ? 'MEDIUM' : 'LOW';
 
   return {
     companyCode: company.code,
@@ -147,11 +203,16 @@ export function forecastCompany(
       momentum12wExcessPct,
       annualizedVolatilityPct,
       fundamentalScore,
+      fundamentalDataAvailable,
       macroAdjustment,
-      rawLogit
+      rawLogit,
+      periodReturnPct,
+      averageDailyVolume,
+      averageDailyRangePct
     },
     latestPrice: latest.close,
-    cutoffDate
+    cutoffDate,
+    benchmarkLabel
   };
 }
 

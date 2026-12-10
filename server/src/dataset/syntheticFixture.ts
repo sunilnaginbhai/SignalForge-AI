@@ -393,6 +393,10 @@ const documents: SourceDocument[] = [
 export const SYNTHETIC_TEST_FIXTURE: MarketDataset = {
   datasetName: 'PromptWaves Synthetic NSE Test Fixture (v1)',
   origin: 'SYNTHETIC_TEST_FIXTURE',
+  dataMode: 'HISTORICAL',
+  benchmarkLabel: 'Synthetic market benchmark',
+  excludedIncompleteRows: 0,
+  dataWarnings: ['Synthetic test fixture; not live market data or official market research.'],
   cutoffDate: '2026-09-15',
   horizonWeeks: 4,
   sealedAfterCutoffNotice:

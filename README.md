@@ -4,9 +4,10 @@ SignalForge AI is a Round 1 PromptWaves research MVP. It combines a cutoff
 aware market dataset, a local evidence firewall, Bull/Bear/Risk/Judge research,
 probability estimates, and a guardrailed virtual portfolio in one dashboard.
 
-The official hackathon dataset was not present when this project was built.
-The checked in fixture and exported results are synthetic and are labelled as
-such. They are for repeatable software tests, not official market research.
+A local Yahoo Finance-attributed historical Indian equities CSV is supported
+at `data/official/market_data.csv`. It is historical data, not a live feed, and
+its publisher attribution is not independently authenticated. The checked-in
+fixture and fixture-based exports remain synthetic and are labelled as such.
 
 ## Run it
 
@@ -27,6 +28,8 @@ npm run build
 npm start
 ```
 
+For the full Render setup, see [RENDER_DEPLOY_GUIDE.html](./RENDER_DEPLOY_GUIDE.html).
+
 No private API key is needed. The default engine is a reproducible,
 deterministic fallback. Optional OpenAI or Gemini credentials can be supplied
 through `.env`; model generated claims still pass through the citation
@@ -34,22 +37,35 @@ validator, while the displayed agent reasoning remains deterministic.
 
 ## Dataset input
 
-Put the official JSON file at `data/official/dataset.json`, or set
-`OFFICIAL_DATASET_PATH` to its path in `.env`. The same JSON can be loaded in
-the dashboard with **Load dataset JSON** or submitted to `POST /api/dataset/ingest`.
-Official and restricted datasets are ignored by Git.
+The server loads `data/official/market_data.csv` by default when present, then
+`data/official/dataset.json`, and uses the clearly labelled synthetic fixture
+only when neither file exists. Set `OFFICIAL_DATASET_PATH` to a `.csv` or
+`.json` file to select a specific dataset; a missing or malformed configured
+file fails explicitly instead of silently switching datasets. Private datasets
+are ignored by Git. The dashboard uploader and `POST /api/dataset/ingest`
+continue to accept JSON datasets.
 
-The JSON contract is the `MarketDataset` shape in `shared/types.ts`. It has a
-dataset name, an explicit origin (`OFFICIAL_DATASET` or
-`SYNTHETIC_TEST_FIXTURE`), an ISO cutoff date, a positive forecast horizon,
-company price histories and financial indicators, source documents, and
-historical outcomes (an empty or omitted outcome list is allowed). Price
-records need company and benchmark closes. Document IDs must be unique.
+The CSV parser expects Yahoo Finance export columns `Date`, `Open`, `High`,
+`Low`, `Close`, `Volume`, `Dividends`, `Stock Splits`, `Symbol`, and `Source`.
+It preserves the source trading date, validates timestamps, OHLC relationships,
+finite values, symbol/date uniqueness, and consistent source attribution.
+Rows missing required OHLCV values are excluded and counted; malformed values,
+duplicate records, or insufficient histories fail validation.
 
-Rows after the cutoff are removed before research. Invalid dates, duplicate
-company or document IDs, malformed prices, missing companies, and invalid
-historical probabilities are rejected. The loader accepts JSON only; adapt
-official CSV files to this documented JSON shape before loading them.
+Forecasts, Bull/Bear/Risk/Judge context, charts, and evidence citations use the
+loaded historical OHLCV. Daily series use 20- and 60-trading-session momentum
+windows and 252-session annualized realized volatility; weekly fixture data
+retains its weekly cadence. The comparison series is an explicitly labelled
+equal-weighted proxy of the included symbols, not NIFTY or a market-wide index.
+The CSV does not contain financial statements, so related indicators and
+fundamental scores remain unavailable rather than being estimated. Sector
+labels are local symbol mappings, not fields provided by the CSV. Historical
+outcomes and accuracy metrics are not synthesized from this file.
+
+The JSON contract remains the `MarketDataset` shape in `shared/types.ts`.
+Cutoff filtering, document ID checks, citation verification, and portfolio
+constraints apply to both formats. Historical prices and source passages are
+dated from the source records and explicitly labelled as historical.
 
 ## Architecture
 
@@ -59,7 +75,7 @@ server/src/   Express API and research pipeline
 shared/       Typed dataset, citation, forecast, and portfolio contracts
 tests/        Vitest safety and behavior tests
 outputs/      Reproducible forecast and paper portfolio JSON
-data/official/  Local only, ignored official dataset location
+data/official/  Local only, ignored market dataset location
 ```
 
 For each snapshot, the server validates and cutoff filters data, quarantines
@@ -103,16 +119,17 @@ that a real organization issued the event.
 
 ## Limitations
 
-- The official dataset was unavailable, so no official dataset result is
-  included or claimed.
-- Forecast probabilities use a transparent heuristic over the available
-  price history, financial indicators, and admitted documents. They are not
-  trained or calibrated on the official competition data.
+- The supported Yahoo-attributed CSV contains historical prices, not live
+  market data or financial statements. Source attribution is not independently
+  authenticated.
+- Forecast probabilities use a transparent heuristic over available price
+  history, sourced financial indicators when present, and admitted documents.
+  They are not trained or calibrated on official competition data.
 - The citation validator checks document identity, date, exact quoted text,
   numeric support, and wording overlap. It is not a full natural language
   entailment model.
-- Source documents supplied in an official dataset are checked against that
-  dataset and cutoff, but publisher identity is not independently authenticated.
+- Dataset source documents are checked against their data and cutoff, but
+  publisher identity is not independently authenticated.
 - The local source registry and text-pattern firewall are useful MVP
   safeguards, not substitutes for publisher signatures, external
   corroboration, or security review.
@@ -125,6 +142,6 @@ that a real organization issued the event.
 
 AI assistance was used to implement and review this MVP. The synthetic fixture
 is clearly identified, generated probabilities come from the checked in
-algorithm, and no official outcomes or data have been fabricated. A human
+algorithm, and no official outcomes or financial indicators have been fabricated. A human
 should review the code, dataset mapping, and model assumptions before any
 submission or use beyond this hackathon prototype.

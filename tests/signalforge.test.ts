@@ -1,12 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import type { CompanyForecast, MarketDataset, ResearchClaim } from '../shared/types.js';
 import { validateClaims } from '../server/src/citations/citations.js';
-import { enforceCutoffAndValidate, loadMarketDataset } from '../server/src/dataset/loader.js';
+import { enforceCutoffAndValidate } from '../server/src/dataset/loader.js';
 import { SYNTHETIC_TEST_FIXTURE } from '../server/src/dataset/syntheticFixture.js';
+import { parseYahooFinanceCsv } from '../server/src/dataset/yahooCsv.js';
 import { evaluateEvidenceFirewall } from '../server/src/firewall/firewall.js';
 import { evaluateBrierScore, forecastCompany } from '../server/src/forecasting/forecaster.js';
 import { buildPaperPortfolio, DEFAULT_PORTFOLIO_LIMITS } from '../server/src/portfolio/portfolio.js';
 import { buildDashboardSnapshot, runMarketShockTest } from '../server/src/shock/shock.js';
+
+function loadSyntheticFixture(): MarketDataset {
+  return enforceCutoffAndValidate(structuredClone(SYNTHETIC_TEST_FIXTURE));
+}
+
+const HISTORICAL_CSV = [
+  'Date,Open,High,Low,Close,Volume,Dividends,Stock Splits,Symbol,Source',
+  '2026-01-05 00:00:00+05:30,100,105,99,104,1000,0,0,AAA.NS,Yahoo Finance',
+  '2026-01-06 00:00:00+05:30,104,108,102,106,1200,0,0,AAA.NS,Yahoo Finance',
+  '2026-01-07 00:00:00+05:30,,,,,1300,0,0,AAA.NS,Yahoo Finance',
+  '2026-01-05 00:00:00+05:30,50,53,49,52,2000,0,0,BBB.NS,Yahoo Finance',
+  '2026-01-06 00:00:00+05:30,52,54,51,53,2100,0,0,BBB.NS,Yahoo Finance',
+  '2026-01-07 00:00:00+05:30,53,55,52,54,2200,0,0,BBB.NS,Yahoo Finance'
+].join('\n');
 
 describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio', () => {
   it('1. Dataset ingestion strips future-data leakage (> cutoffDate T)', () => {
@@ -35,8 +50,68 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
     expect(enforceCutoffAndValidate(withoutHistory).historicalOutcomes).toEqual([]);
   });
 
+  it('parses Yahoo historical OHLCV, preserves source dates, and excludes incomplete rows', () => {
+    const dataset = enforceCutoffAndValidate(parseYahooFinanceCsv(HISTORICAL_CSV));
+    const aaa = dataset.companies.find((company) => company.code === 'AAA.NS');
+    const latestAaa = aaa?.prices[aaa.prices.length - 1];
+
+    expect(dataset.origin).toBe('YAHOO_HISTORICAL_CSV');
+    expect(dataset.dataMode).toBe('HISTORICAL');
+    expect(dataset.cutoffDate).toBe('2026-01-07');
+    expect(dataset.excludedIncompleteRows).toBe(1);
+    expect(latestAaa?.date).toBe('2026-01-06');
+    expect(latestAaa).toMatchObject({ open: 104, high: 108, low: 102, close: 106, volume: 1200 });
+    expect(aaa?.marketCapBucket).toBe('UNKNOWN');
+    expect(aaa?.indicators).toEqual({
+      revenueGrowthYoY: null,
+      operatingMarginPct: null,
+      debtToEquity: null,
+      roePct: null,
+      peRatio: null,
+      promoterHoldingPct: null
+    });
+    expect(dataset.benchmarkLabel).toContain('not NIFTY');
+    expect(dataset.documents.some((document) => document.source === 'Yahoo Finance')).toBe(true);
+    expect(dataset.documents.every((document) => document.kind === 'HISTORICAL_MARKET_DATA')).toBe(true);
+  });
+
+  it('rejects duplicate records, invalid OHLC values, and inconsistent CSV attribution', () => {
+    const duplicate = `${HISTORICAL_CSV}\n${HISTORICAL_CSV.split('\n')[1]}`;
+    expect(() => parseYahooFinanceCsv(duplicate)).toThrow('duplicate AAA.NS record');
+
+    const invalidOhlc = HISTORICAL_CSV.replace(
+      '2026-01-05 00:00:00+05:30,100,105,99,104,1000',
+      '2026-01-05 00:00:00+05:30,100,98,99,104,1000'
+    );
+    expect(() => parseYahooFinanceCsv(invalidOhlc)).toThrow('invalid OHLCV values');
+
+    const inconsistentSource = HISTORICAL_CSV.replace('BBB.NS,Yahoo Finance', 'BBB.NS,Other provider');
+    expect(() => parseYahooFinanceCsv(inconsistentSource)).toThrow('inconsistent Source attributions');
+  });
+
+  it('uses historical price-derived metrics and exact citations across the research pipeline', async () => {
+    const dataset = enforceCutoffAndValidate(parseYahooFinanceCsv(HISTORICAL_CSV));
+    const aaa = dataset.companies.find((company) => company.code === 'AAA.NS');
+    expect(aaa).toBeDefined();
+    const forecast = forecastCompany(aaa!, [], dataset.cutoffDate, dataset.horizonWeeks, dataset.benchmarkLabel);
+    expect(forecast.factors.fundamentalDataAvailable).toBe(false);
+    expect(forecast.factors.fundamentalScore).toBeNull();
+    expect(forecast.factors.averageDailyVolume).toBeGreaterThan(0);
+    expect(forecast.benchmarkLabel).toContain('not NIFTY');
+
+    const snapshot = await buildDashboardSnapshot(dataset);
+    const analysis = snapshot.analyses.find((item) => item.company.code === 'AAA.NS');
+    expect(snapshot.datasetInfo.origin).toBe('YAHOO_HISTORICAL_CSV');
+    expect(snapshot.datasetInfo.dataMode).toBe('HISTORICAL');
+    expect(snapshot.datasetInfo.excludedIncompleteRows).toBe(1);
+    expect(snapshot.brierEvaluation.status).toBe('UNAVAILABLE_SEALED_OUTCOMES');
+    expect(analysis?.debate.verifiedClaims.some((claim) => claim.agent === 'BULL')).toBe(true);
+    expect(analysis?.debate.verifiedClaims.some((claim) => claim.agent === 'BEAR')).toBe(true);
+    expect(analysis?.debate.verifiedClaims.some((claim) => claim.agent === 'RISK')).toBe(true);
+  });
+
   it('2. Evidence Firewall quarantines prompt injections, coordinated hype clusters, and unverified rumours', () => {
-    const dataset = loadMarketDataset();
+    const dataset = loadSyntheticFixture();
     const verdicts = evaluateEvidenceFirewall(dataset.documents);
     const byId = new Map(verdicts.map((v) => [v.docId, v]));
 
@@ -55,7 +130,7 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
   });
 
   it('3. Citation Verifier accepts exact quotes from verified docs and rejects hallucinations & quarantined refs', () => {
-    const dataset = loadMarketDataset();
+    const dataset = loadSyntheticFixture();
     const verdicts = evaluateEvidenceFirewall(dataset.documents);
     const verifiedIds = new Set(verdicts.filter((v) => v.status === 'VERIFIED').map((v) => v.docId));
     const verifiedDocs = dataset.documents.filter((d) => verifiedIds.has(d.docId));
@@ -105,7 +180,7 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
   });
 
   it('rejects citations with altered provenance or unsupported numeric claims', () => {
-    const dataset = loadMarketDataset();
+    const dataset = loadSyntheticFixture();
     const filing = dataset.documents.find((doc) => doc.docId === 'DOC-A03-001')!;
     const result = validateClaims(
       [
@@ -161,7 +236,7 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
   });
 
   it('4. Probability Forecasting produces bounded calibrated probabilities and Brier score without inventing missing outcomes', () => {
-    const dataset = loadMarketDataset();
+    const dataset = loadSyntheticFixture();
     const verdicts = evaluateEvidenceFirewall(dataset.documents);
     const verifiedIds = new Set(verdicts.filter((v) => v.status === 'VERIFIED').map((v) => v.docId));
     const verifiedDocs = dataset.documents.filter((d) => verifiedIds.has(d.docId));
@@ -201,13 +276,18 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
         horizonWeeks: 4,
         latestPrice: 100,
         cutoffDate: '2026-09-15',
+        benchmarkLabel: 'Test benchmark',
         factors: {
           momentum4wExcessPct: 5,
           momentum12wExcessPct: 10,
           annualizedVolatilityPct: 14,
           fundamentalScore: 0.8,
           macroAdjustment: 0.02,
-          rawLogit: 1.5
+          rawLogit: 1.5,
+          periodReturnPct: 10,
+          averageDailyVolume: 1000,
+          averageDailyRangePct: 2,
+          fundamentalDataAvailable: true
         }
       },
       {
@@ -219,13 +299,18 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
         horizonWeeks: 4,
         latestPrice: 100,
         cutoffDate: '2026-09-15',
+        benchmarkLabel: 'Test benchmark',
         factors: {
           momentum4wExcessPct: 4,
           momentum12wExcessPct: 9,
           annualizedVolatilityPct: 15,
           fundamentalScore: 0.75,
           macroAdjustment: 0.02,
-          rawLogit: 1.4
+          rawLogit: 1.4,
+          periodReturnPct: 9,
+          averageDailyVolume: 1000,
+          averageDailyRangePct: 2,
+          fundamentalDataAvailable: true
         }
       },
       {
@@ -237,13 +322,18 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
         horizonWeeks: 4,
         latestPrice: 100,
         cutoffDate: '2026-09-15',
+        benchmarkLabel: 'Test benchmark',
         factors: {
           momentum4wExcessPct: 3,
           momentum12wExcessPct: 8,
           annualizedVolatilityPct: 15,
           fundamentalScore: 0.7,
           macroAdjustment: 0.02,
-          rawLogit: 1.3
+          rawLogit: 1.3,
+          periodReturnPct: 8,
+          averageDailyVolume: 1000,
+          averageDailyRangePct: 2,
+          fundamentalDataAvailable: true
         }
       }
     ];
@@ -262,7 +352,7 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
   });
 
   it('6. Market Shock Test blocks poisoned/fake shocks with 0% drift and updates on verified real shocks', async () => {
-    const dataset = loadMarketDataset();
+    const dataset = loadSyntheticFixture();
 
     // Poisoned prompt-injection shock
     const poisoned = await runMarketShockTest(dataset, {
@@ -299,7 +389,7 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
   });
 
   it('rejects shocks after cutoff instead of silently backdating them', async () => {
-    const dataset = loadMarketDataset();
+    const dataset = loadSyntheticFixture();
 
     await expect(
       runMarketShockTest(dataset, {
@@ -314,7 +404,7 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
   });
 
   it('quarantines shock claims whose source attribution is not on the trusted registry', async () => {
-    const result = await runMarketShockTest(loadMarketDataset(), {
+    const result = await runMarketShockTest(loadSyntheticFixture(), {
       companyCode: 'MARKET_WIDE',
       title: 'Rate policy update',
       source: 'A lookalike central bank blog',

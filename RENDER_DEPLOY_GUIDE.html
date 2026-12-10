@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Complete Render deployment guide for SignalForge AI." />
+    <title>Deploy SignalForge AI on Render</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "Segoe UI", Arial, sans-serif;
+        color: #202a26;
+        background: #f4f6f3;
+        line-height: 1.6;
+        --muted: #5b6861;
+        --line: #d7dfd9;
+        --green: #2b674e;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; }
+      header {
+        padding: 44px max(24px, calc((100% - 1040px) / 2));
+        background: #e6eee8;
+        border-bottom: 1px solid var(--line);
+      }
+      h1 { max-width: 700px; margin: 0; font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.15; font-weight: 600; }
+      header p { max-width: 680px; color: var(--muted); }
+      main { max-width: 1040px; margin: 0 auto; padding: 32px 24px 60px; display: grid; grid-template-columns: 220px minmax(0, 720px); gap: 48px; }
+      nav { position: sticky; top: 20px; align-self: start; display: grid; gap: 8px; }
+      nav a { color: var(--muted); text-decoration: none; }
+      nav a:hover, nav a:focus-visible { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+      section { margin-bottom: 36px; scroll-margin-top: 20px; }
+      h2 { margin: 0 0 12px; font-size: 1.35rem; font-weight: 600; }
+      h3 { margin: 20px 0 6px; font-size: 1rem; font-weight: 600; }
+      p, ul, ol { margin-top: 8px; }
+      li + li { margin-top: 6px; }
+      code { padding: 2px 5px; background: #e7ece8; border-radius: 4px; overflow-wrap: anywhere; }
+      pre { padding: 14px 16px; overflow-x: auto; border-radius: 8px; background: #18211d; color: #e4ece6; }
+      pre code { padding: 0; background: transparent; }
+      .callout { padding: 14px 16px; border-left: 4px solid var(--green); background: #e5efe8; }
+      .warn { border-color: #896327; background: #f7efdf; }
+      table { width: 100%; border-collapse: collapse; background: #fff; }
+      th, td { padding: 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+      th { background: #edf2ee; }
+      .muted, footer { color: var(--muted); }
+      footer { padding: 20px; border-top: 1px solid var(--line); text-align: center; }
+      :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+      @media (max-width: 760px) {
+        header { padding: 30px 20px; }
+        main { grid-template-columns: 1fr; gap: 24px; padding: 24px 20px 44px; }
+        nav { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Deploy SignalForge AI on Render</h1>
+      <p>Deploy the React and Vite dashboard with its Express API as one service.</p>
+    </header>
+    <main>
+      <nav aria-label="Guide contents">
+        <a href="#before">Before you deploy</a>
+        <a href="#github">Prepare GitHub</a>
+        <a href="#create">Create a service</a>
+        <a href="#settings">Build settings</a>
+        <a href="#environment">Environment</a>
+        <a href="#verify">Verify the site</a>
+        <a href="#dataset">Official data</a>
+        <a href="#troubleshoot">Troubleshooting</a>
+      </nav>
+      <article>
+        <section id="before">
+          <h2>Before you deploy</h2>
+          <ul>
+            <li>A GitHub repository containing the project.</li>
+            <li>A Render account connected to GitHub.</li>
+            <li>Node 20 or newer for local development and tests.</li>
+          </ul>
+          <p class="callout"><strong>Choose Web Service, not Static Site.</strong> The Express server serves both the HTML and the <code>/api</code> endpoints. A Static Site cannot run this API.</p>
+        </section>
+
+        <section id="github">
+          <h2>Prepare the repository</h2>
+          <ol>
+            <li>Push the source code, <code>package.json</code>, and <code>package-lock.json</code> to GitHub.</li>
+            <li>Keep <code>.env</code>, <code>node_modules</code>, <code>dist</code>, and restricted official data out of Git.</li>
+            <li>Do not commit credentials. Add secrets only in Render’s private Environment settings.</li>
+          </ol>
+          <p>Render creates the build output during deployment. Do not commit generated files from <code>dist</code>.</p>
+        </section>
+
+        <section id="create">
+          <h2>Create a Render Web Service</h2>
+          <ol>
+            <li>In Render, select <strong>New</strong> then <strong>Web Service</strong>.</li>
+            <li>Connect your GitHub repository and select the branch to deploy.</li>
+            <li>Choose a region and instance plan.</li>
+            <li>Enter the build and start settings below, then create the service.</li>
+          </ol>
+        </section>
+
+        <section id="settings">
+          <h2>Build and start settings</h2>
+          <table>
+            <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+            <tbody>
+              <tr><td>Language</td><td>Node</td></tr>
+              <tr><td>Root Directory</td><td>Leave blank if the project is at the repository root</td></tr>
+              <tr><td>Build Command</td><td><code>npm ci &amp;&amp; npm run build</code></td></tr>
+              <tr><td>Start Command</td><td><code>npm start</code></td></tr>
+            </tbody>
+          </table>
+          <p>The build runs the server TypeScript compiler and Vite. Vite generates <code>dist/client/index.html</code> and the required files in <code>dist/client/assets</code>. Do not deploy only the HTML file.</p>
+          <pre><code>npm ci &amp;&amp; npm run build
+npm start</code></pre>
+        </section>
+
+        <section id="environment">
+          <h2>Environment settings</h2>
+          <p>In the Render service, open <strong>Environment</strong> and set:</p>
+          <table>
+            <thead><tr><th>Name</th><th>Value</th><th>Note</th></tr></thead>
+            <tbody>
+              <tr><td><code>LLM_PROVIDER</code></td><td><code>deterministic</code></td><td>Recommended; works without API credentials</td></tr>
+              <tr><td><code>NODE_VERSION</code></td><td><code>20</code> or newer</td><td>Optional if Render already selects a supported version</td></tr>
+              <tr><td><code>OFFICIAL_DATASET_PATH</code></td><td>Path to dataset JSON</td><td>Optional; only set when the file is available on the service</td></tr>
+            </tbody>
+          </table>
+          <p>Render sets <code>PORT</code> automatically. Do not enter a fixed port. No AI key is required for deterministic mode.</p>
+        </section>
+
+        <section id="verify">
+          <h2>Verify the deployment</h2>
+          <ol>
+            <li>Wait until Render reports that the service is live.</li>
+            <li>Open your service root URL, such as <code>https://your-service.onrender.com/</code>.</li>
+            <li>Check <code>https://your-service.onrender.com/api/health</code>. It should return JSON with <code>"ok": true</code>.</li>
+            <li>Confirm the dashboard loads and shows the dataset origin and cutoff.</li>
+            <li>Try the forecast, evidence firewall, paper portfolio, and shock test tabs.</li>
+          </ol>
+        </section>
+
+        <section id="dataset">
+          <h2>Official dataset</h2>
+          <p>The official dataset was not included with this project. By default, the app uses the clearly labeled synthetic fixture. To use official data, provide a JSON file in the documented <code>MarketDataset</code> shape and set <code>OFFICIAL_DATASET_PATH</code>.</p>
+          <p class="callout warn"><strong>Persistence:</strong> dashboard uploads are kept in server memory and disappear after a restart or redeploy. For persistent file input, attach a Render Disk if your plan supports it, then point <code>OFFICIAL_DATASET_PATH</code> at the mounted file. Never put restricted data in a public repository.</p>
+        </section>
+
+        <section id="troubleshoot">
+          <h2>Troubleshooting</h2>
+          <h3>Page opens but API requests fail</h3>
+          <p>Use a Web Service and <code>npm start</code>. Check the deploy logs for the API startup message. Do not use <code>npm run dev</code> as the production start command.</p>
+          <h3>Client files are missing</h3>
+          <p>Set the build command to <code>npm ci &amp;&amp; npm run build</code>. The generated <code>dist/client</code> directory must exist before the service starts.</p>
+          <h3>The dashboard shows synthetic data</h3>
+          <p>No official file is configured. Add a valid JSON file and set <code>OFFICIAL_DATASET_PATH</code>, or use the dashboard JSON import for a temporary test.</p>
+          <h3>The service reports a port error</h3>
+          <p>Let Render manage <code>PORT</code>. The server uses the platform value and only falls back to port 4000 locally.</p>
+          <h3>Check dependencies before redeploying</h3>
+          <pre><code>npm ci
+npm audit
+npm test
+npm run build</code></pre>
+        </section>
+
+        <p class="muted">SignalForge AI is a research prototype. It is not investment advice and it does not place trades.</p>
+      </article>
+    </main>
+    <footer>SignalForge AI · Render deployment guide</footer>
+  </body>
+</html>

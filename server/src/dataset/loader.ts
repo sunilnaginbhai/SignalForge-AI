@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { MarketDataset } from '../../../shared/types.js';
 import { SYNTHETIC_TEST_FIXTURE } from './syntheticFixture.js';
+import { parseYahooFinanceCsv } from './yahooCsv.js';
 
 function isValidDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -35,8 +36,24 @@ export function enforceCutoffAndValidate(raw: MarketDataset): MarketDataset {
   if (typeof raw.datasetName !== 'string' || !raw.datasetName.trim()) {
     throw new Error('Dataset validation failed: datasetName is required.');
   }
-  if (raw.origin !== 'OFFICIAL_DATASET' && raw.origin !== 'SYNTHETIC_TEST_FIXTURE') {
-    throw new Error('Dataset validation failed: origin must identify official data or a synthetic test fixture.');
+  if (
+    raw.origin !== 'OFFICIAL_DATASET' &&
+    raw.origin !== 'SYNTHETIC_TEST_FIXTURE' &&
+    raw.origin !== 'YAHOO_HISTORICAL_CSV'
+  ) {
+    throw new Error('Dataset validation failed: origin must identify official, historical Yahoo, or synthetic data.');
+  }
+  if (raw.dataMode && raw.dataMode !== 'HISTORICAL') {
+    throw new Error('Dataset validation failed: live market data is not supported by this historical research pipeline.');
+  }
+  if (
+    raw.excludedIncompleteRows !== undefined &&
+    (!Number.isInteger(raw.excludedIncompleteRows) || raw.excludedIncompleteRows < 0)
+  ) {
+    throw new Error('Dataset validation failed: excludedIncompleteRows must be a non-negative integer.');
+  }
+  if (raw.dataWarnings !== undefined && !Array.isArray(raw.dataWarnings)) {
+    throw new Error('Dataset validation failed: dataWarnings must be an array.');
   }
   if (!Number.isInteger(raw.horizonWeeks) || raw.horizonWeeks < 1) {
     throw new Error('Dataset validation failed: horizonWeeks must be a positive integer.');
@@ -60,11 +77,21 @@ export function enforceCutoffAndValidate(raw: MarketDataset): MarketDataset {
     if (!company.indicators || typeof company.indicators !== 'object') {
       throw new Error(`Dataset validation failed: ${company.code} requires financial indicators.`);
     }
-    assertFiniteFields(
-      company.indicators,
-      ['revenueGrowthYoY', 'operatingMarginPct', 'debtToEquity', 'roePct', 'peRatio', 'promoterHoldingPct'],
-      `${company.code}.indicators`
-    );
+    for (const field of [
+      'revenueGrowthYoY',
+      'operatingMarginPct',
+      'debtToEquity',
+      'roePct',
+      'peRatio',
+      'promoterHoldingPct'
+    ]) {
+      const fieldValue: unknown = Reflect.get(company.indicators, field);
+      if (fieldValue !== null && (typeof fieldValue !== 'number' || !Number.isFinite(fieldValue))) {
+        throw new Error(
+          `Dataset validation failed: ${company.code}.indicators.${field} must be a finite number or null.`
+        );
+      }
+    }
     if (!Array.isArray(company.prices)) {
       throw new Error(`Dataset validation failed: ${company.code}.prices must be an array.`);
     }
@@ -96,8 +123,28 @@ export function enforceCutoffAndValidate(raw: MarketDataset): MarketDataset {
           ['close', 'benchmarkClose', 'volume'],
           `${c.code}.prices[${p.date}]`
         );
+        for (const field of ['open', 'high', 'low', 'dividends', 'stockSplits'] as const) {
+          const value = p[field];
+          if (value !== undefined && value !== null && (typeof value !== 'number' || !Number.isFinite(value))) {
+            throw new Error(`Dataset validation failed: ${c.code}.prices[${p.date}].${field} must be finite or null.`);
+          }
+        }
         if (p.close <= 0 || p.benchmarkClose <= 0 || p.volume < 0) {
           throw new Error(`Dataset validation failed: ${c.code} has an invalid price bar at ${p.date}.`);
+        }
+        if (
+          (p.open !== undefined && p.open <= 0) ||
+          (p.high !== undefined && p.high <= 0) ||
+          (p.low !== undefined && p.low <= 0) ||
+          (p.dividends != null && p.dividends < 0) ||
+          (p.stockSplits != null && p.stockSplits < 0) ||
+          (p.high !== undefined && p.low !== undefined && p.high < p.low) ||
+          (p.high !== undefined && p.high < p.close) ||
+          (p.low !== undefined && p.low > p.close) ||
+          (p.open !== undefined && p.high !== undefined && p.high < p.open) ||
+          (p.open !== undefined && p.low !== undefined && p.low > p.open)
+        ) {
+          throw new Error(`Dataset validation failed: ${c.code} has invalid OHLCV values at ${p.date}.`);
         }
         if (seenDates.has(p.date)) {
           throw new Error(`Dataset validation failed: ${c.code} has duplicate price date ${p.date}.`);
@@ -179,6 +226,10 @@ export function enforceCutoffAndValidate(raw: MarketDataset): MarketDataset {
 
   return {
     ...raw,
+    dataMode: 'HISTORICAL',
+    benchmarkLabel: raw.benchmarkLabel?.trim() || 'Market benchmark',
+    excludedIncompleteRows: raw.excludedIncompleteRows ?? 0,
+    dataWarnings: raw.dataWarnings ?? [],
     companies,
     documents,
     historicalOutcomes,
@@ -187,25 +238,37 @@ export function enforceCutoffAndValidate(raw: MarketDataset): MarketDataset {
 }
 
 /**
- * Loads the official PromptWaves dataset if present at `OFFICIAL_DATASET_PATH`
- * or `data/official/dataset.json`; otherwise falls back to the clearly labeled
- * synthetic test fixture.
+ * Loads an explicitly configured dataset, then the local historical CSV, then
+ * the official JSON file. The synthetic fixture is used only when no file exists.
  */
 export function loadMarketDataset(customOfficialPath?: string): MarketDataset {
-  const candidatePaths = [
-    customOfficialPath,
-    process.env.OFFICIAL_DATASET_PATH,
+  const explicitPath = customOfficialPath?.trim() || process.env.OFFICIAL_DATASET_PATH?.trim();
+  const defaultPaths = [
+    path.resolve(process.cwd(), 'data/official/market_data.csv'),
     path.resolve(process.cwd(), 'data/official/dataset.json')
-  ].filter((p): p is string => Boolean(p && p.trim().length > 0));
+  ];
+  const filePath = explicitPath || defaultPaths.find((candidate) => fs.existsSync(candidate));
 
-  for (const filePath of candidatePaths) {
-    if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as MarketDataset;
-      return enforceCutoffAndValidate({
-        ...parsed,
-        origin: 'OFFICIAL_DATASET'
-      });
+  if (filePath) {
+    if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+      throw new Error(`Configured market dataset file does not exist: ${filePath}`);
     }
+    const contents = fs.readFileSync(filePath, 'utf-8');
+    if (path.extname(filePath).toLowerCase() === '.csv') {
+      return enforceCutoffAndValidate(parseYahooFinanceCsv(contents));
+    }
+    let parsed: MarketDataset;
+    try {
+      parsed = JSON.parse(contents) as MarketDataset;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'unknown JSON parsing error';
+      throw new Error(`Market dataset JSON could not be parsed: ${detail}`);
+    }
+    return enforceCutoffAndValidate({
+      ...parsed,
+      origin: 'OFFICIAL_DATASET',
+      dataMode: parsed.dataMode ?? 'HISTORICAL'
+    });
   }
 
   return enforceCutoffAndValidate(structuredClone(SYNTHETIC_TEST_FIXTURE));

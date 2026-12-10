@@ -43,6 +43,54 @@ function buildDeterministicClaims(
   let seq = 1;
   const nextId = (prefix: string) => `${company.code}-${prefix}-${seq++}`;
 
+  const historicalSourceDoc = companyDocs.find(
+    (document) => document.kind === 'HISTORICAL_MARKET_DATA' && document.source !== 'SignalForge calculation from Yahoo Finance CSV'
+  );
+  const historicalMetricsDoc = companyDocs.find(
+    (document) => document.kind === 'HISTORICAL_MARKET_DATA' && document.source === 'SignalForge calculation from Yahoo Finance CSV'
+  );
+  if (historicalSourceDoc) {
+    const quote = historicalSourceDoc.passage;
+    candidateClaims.push({
+      claimId: nextId('BULL'),
+      agent: 'BULL',
+      statement: `Yahoo Finance historical price record for ${company.code}: ${quote}`,
+      citation: {
+        docId: historicalSourceDoc.docId,
+        source: historicalSourceDoc.source,
+        publishedAt: historicalSourceDoc.publishedAt,
+        quote
+      }
+    });
+  }
+  if (historicalMetricsDoc) {
+    const quote = historicalMetricsDoc.passage;
+    candidateClaims.push({
+      claimId: nextId('BEAR'),
+      agent: 'BEAR',
+      statement: `Historical price and volume calculations for ${company.code}: ${quote}`,
+      citation: {
+        docId: historicalMetricsDoc.docId,
+        source: historicalMetricsDoc.source,
+        publishedAt: historicalMetricsDoc.publishedAt,
+        quote
+      }
+    });
+    candidateClaims.push({
+      claimId: nextId('RISK'),
+      agent: 'RISK',
+      statement:
+        `Risk review for ${company.code}: the available source is historical OHLCV only; ` +
+        `financial statement indicators are unavailable. ${quote}`,
+      citation: {
+        docId: historicalMetricsDoc.docId,
+        source: historicalMetricsDoc.source,
+        publishedAt: historicalMetricsDoc.publishedAt,
+        quote
+      }
+    });
+  }
+
   if (filing) {
     const quote = pickVerbatimQuote(filing);
     candidateClaims.push({
@@ -103,21 +151,30 @@ function buildDeterministicClaims(
     });
   }
 
-  const bullSummary = filing
+  const bullSummary = historicalSourceDoc
+    ? `Historical source record, [${historicalSourceDoc.docId}] ${historicalSourceDoc.source} (${historicalSourceDoc.publishedAt}): "${historicalSourceDoc.passage}"`
+    : filing
     ? `Bull case, [${filing.docId}] ${filing.source} (${filing.publishedAt}): "${pickVerbatimQuote(filing)}"`
     : 'Bull case: no verified company filing is available, so no company fact is asserted.';
 
-  const bearSummary = transcript
+  const bearSummary = historicalMetricsDoc
+    ? `Price-history review, [${historicalMetricsDoc.docId}] ${historicalMetricsDoc.source} (${historicalMetricsDoc.publishedAt}): "${historicalMetricsDoc.passage}"`
+    : transcript
     ? `Bear case, [${transcript.docId}] ${transcript.source} (${transcript.publishedAt}): "${pickVerbatimQuote(transcript)}"`
     : 'Bear case: no verified company transcript is available, so no company fact is asserted.';
 
-  const riskSummary = macro
+  const riskSummary = historicalMetricsDoc
+    ? `Risk review: the CSV does not contain financial statements. Price-derived measures are: [${historicalMetricsDoc.docId}] "${historicalMetricsDoc.passage}"`
+    : macro
     ? `Risk case, [${macro.docId}] ${macro.source} (${macro.publishedAt}): "${pickVerbatimQuote(macro)}" Position sizing also follows the portfolio risk limits.`
     : 'Risk case: no verified macro document is available; model risk limits still apply.';
 
-  const judgeVerdict = `Model conclusion: ${company.code} has an estimated ${(forecast.probabilityOutperform * 100).toFixed(1)}% probability of outperforming over ${forecast.horizonWeeks} weeks (${forecast.direction}, ${forecast.confidenceLabel} confidence). This is a calculation from inputs at or before ${forecast.cutoffDate}, not a sourced fact or guarantee.`;
+  const fundamentalNotice = forecast.factors.fundamentalDataAvailable
+    ? 'Available financial indicators contribute to the estimate.'
+    : 'Financial statement indicators are unavailable; the estimate uses price/volume-derived inputs and verified documents only.';
+  const judgeVerdict = `Model conclusion: ${company.code} has an estimated ${(forecast.probabilityOutperform * 100).toFixed(1)}% probability of outperforming the ${forecast.benchmarkLabel} over ${forecast.horizonWeeks} weeks (${forecast.direction}, ${forecast.confidenceLabel} confidence). ${fundamentalNotice} This is a historical-data calculation through ${forecast.cutoffDate}, not a sourced fact or guarantee.`;
 
-  const plainLanguageExplanation = `SignalForge estimates a ${(forecast.probabilityOutperform * 100).toFixed(0)}% chance that ${company.code} outperforms the market over ${forecast.horizonWeeks} weeks. This model output uses historical price momentum, volatility, available financial indicators, and admitted evidence through ${forecast.cutoffDate}. It is educational paper research, not financial advice.`;
+  const plainLanguageExplanation = `SignalForge estimates a ${(forecast.probabilityOutperform * 100).toFixed(0)}% chance that ${company.code} outperforms the ${forecast.benchmarkLabel} over ${forecast.horizonWeeks} weeks. This historical-data model uses price momentum, volatility, available financial indicators, and admitted evidence through ${forecast.cutoffDate}. It is not live market data or financial advice.`;
 
   return {
     bullSummary,
@@ -155,7 +212,9 @@ async function tryOptionalLlmDebate(
 
   const prompt = [
     `You are a strict citation-verified financial research desk analyzing anonymised company ${company.code} (${company.sector}).`,
-    `Forecast probability: ${(forecast.probabilityOutperform * 100).toFixed(1)}% (${forecast.direction}).`,
+    `Forecast probability: ${(forecast.probabilityOutperform * 100).toFixed(1)}% (${forecast.direction}) versus ${forecast.benchmarkLabel}, for ${forecast.horizonWeeks} weeks.`,
+    `Quantitative inputs: 4-week excess return ${forecast.factors.momentum4wExcessPct}%; 12-week excess return ${forecast.factors.momentum12wExcessPct}%; annualized realized volatility ${forecast.factors.annualizedVolatilityPct}%; period return ${forecast.factors.periodReturnPct}%; average daily volume ${forecast.factors.averageDailyVolume}.`,
+    `Financial statement indicators: ${forecast.factors.fundamentalDataAvailable ? 'available and included in the forecast inputs' : 'unavailable; do not infer or fabricate them'}. Data cutoff: ${forecast.cutoffDate}. Historical data only; no live feed is connected.`,
     `ONLY use the verified passages below. Every claim MUST include an EXACT verbatim quote substring from one docId.`,
     `Return strict JSON with keys: bullSummary, bearSummary, riskSummary, judgeVerdict, plainLanguageExplanation, claims (array of {agent: "BULL"|"BEAR"|"RISK"|"JUDGE", statement, docId, quote}).`,
     `Verified Documents:\n${docContext}`
@@ -281,9 +340,7 @@ export async function runMultiAgentDebate(
   const fallback = buildDeterministicClaims(company, forecast, companyDocs, macroDocs);
   const llmOutput = await tryOptionalLlmDebate(company, forecast, allowedDocs);
   const mode: EngineMode = llmOutput ? 'llm-verified' : 'deterministic-fallback';
-  const base = llmOutput
-  ? { ...fallback, candidateClaims: llmOutput.candidateClaims }
-  : fallback;
+  const base = llmOutput ? { ...fallback, candidateClaims: llmOutput.candidateClaims } : fallback;
 
   const { verifiedClaims, rejectedClaims } = validateClaims(
     base.candidateClaims,

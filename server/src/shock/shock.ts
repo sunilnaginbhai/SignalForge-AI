@@ -65,7 +65,7 @@ export async function buildDashboardSnapshot(dataset: MarketDataset): Promise<Da
   const verifiedDocs = dataset.documents.filter((d) => verifiedDocIds.has(d.docId));
 
   const forecasts = dataset.companies.map((c) =>
-    forecastCompany(c, verifiedDocs, dataset.cutoffDate, dataset.horizonWeeks)
+    forecastCompany(c, verifiedDocs, dataset.cutoffDate, dataset.horizonWeeks, dataset.benchmarkLabel)
   );
 
   const analyses: CompanyAnalysisBundle[] = await Promise.all(
@@ -92,12 +92,16 @@ export async function buildDashboardSnapshot(dataset: MarketDataset): Promise<Da
     datasetInfo: {
       datasetName: dataset.datasetName,
       origin: dataset.origin,
+      dataMode: 'HISTORICAL',
+      benchmarkLabel: dataset.benchmarkLabel ?? 'Market benchmark',
       cutoffDate: dataset.cutoffDate,
       horizonWeeks: dataset.horizonWeeks,
       companyCount: dataset.companies.length,
       verifiedDocCount: verdicts.filter((v) => v.status === 'VERIFIED').length,
       quarantinedDocCount: verdicts.filter((v) => v.status === 'QUARANTINED').length,
       leakageRowsStripped: dataset.leakageRowsStripped,
+      excludedIncompleteRows: dataset.excludedIncompleteRows ?? 0,
+      dataWarnings: dataset.dataWarnings ?? [],
       sealedAfterCutoffNotice: dataset.sealedAfterCutoffNotice
     },
     engineMode: analyses.every((analysis) => analysis.debate.mode === 'llm-verified')
