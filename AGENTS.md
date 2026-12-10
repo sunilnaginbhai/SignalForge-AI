@@ -47,7 +47,6 @@ Store architecture and feature specs in `docs/specs/` using the `NNNN-title.md` 
 
 ## Context files
 
-- [client/AGENTS.md](client/AGENTS.md): client behavior, layout, and chart conventions
 - [server/AGENTS.md](server/AGENTS.md): API, data validation, and research pipeline
 - [shared/AGENTS.md](shared/AGENTS.md): shared contracts and technical indicator rules
 
