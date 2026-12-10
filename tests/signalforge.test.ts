@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CompanyForecast, MarketDataset, ResearchClaim } from '../shared/types.js';
+import { formatDate, formatFinancialNumber, formatSignedPercentage } from '../client/src/format.js';
 import { validateClaims } from '../server/src/citations/citations.js';
 import { enforceCutoffAndValidate } from '../server/src/dataset/loader.js';
 import { SYNTHETIC_TEST_FIXTURE } from '../server/src/dataset/syntheticFixture.js';
@@ -12,6 +13,21 @@ import { buildDashboardSnapshot, runMarketShockTest } from '../server/src/shock/
 function loadSyntheticFixture(): MarketDataset {
   return enforceCutoffAndValidate(structuredClone(SYNTHETIC_TEST_FIXTURE));
 }
+
+describe('financial display formatting', () => {
+  it('groups Indian market values, limits display precision, and formats dates for readers', () => {
+    expect(formatFinancialNumber(22520783, 0)).toBe('2,25,20,783');
+    expect(formatFinancialNumber(1324.900024, 2)).toBe('1,324.90');
+    expect(formatSignedPercentage(-5.876)).toBe('−5.88%');
+    expect(formatDate('2026-12-09')).toBe('09 Dec 2026');
+  });
+
+  it('surfaces invalid display inputs instead of silently formatting them', () => {
+    expect(() => formatFinancialNumber(Number.NaN)).toThrow('Cannot format non-finite');
+    expect(() => formatDate('not-a-date')).toThrow('Cannot format invalid date');
+    expect(() => formatDate('2026-02-31')).toThrow('Cannot format invalid date');
+  });
+});
 
 const HISTORICAL_CSV = [
   'Date,Open,High,Low,Close,Volume,Dividends,Stock Splits,Symbol,Source',

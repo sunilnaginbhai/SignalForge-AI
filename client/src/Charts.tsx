@@ -16,6 +16,7 @@ import {
 } from 'recharts';
 import type { CompanyAnalysisBundle, DashboardSnapshot } from '../../shared/types';
 import { ALLOCATION_COLORS } from './chartTokens';
+import { formatChartDate, formatDate, formatFinancialNumber, formatPercentage } from './format';
 
 export interface AllocationDatum {
   name: string;
@@ -93,7 +94,7 @@ export function PriceHistoryChart({ analysis }: { analysis: CompanyAnalysisBundl
             <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="2 4" />
             <XAxis
               dataKey="date"
-              tickFormatter={(value: string) => value.slice(5)}
+              tickFormatter={formatChartDate}
               tick={{ fill: 'var(--chart-axis)', fontSize: 12 }}
               axisLine={{ stroke: 'var(--border-strong)' }}
               tickLine={false}
@@ -115,12 +116,12 @@ export function PriceHistoryChart({ analysis }: { analysis: CompanyAnalysisBundl
                 if (!active || !payload?.length) return null;
                 return (
                   <div className="chart-tooltip">
-                    <strong>{String(label)}</strong>
+                    <strong>{formatDate(String(label))}</strong>
                     {payload.map((point) => (
                       <div key={String(point.dataKey)}>
                         <i style={{ backgroundColor: point.color }} />
                         <span>{String(point.name)}</span>
-                        <b>{Number(point.value ?? 0).toFixed(2)}</b>
+                        <b>{formatFinancialNumber(Number(point.value ?? 0), 2)}</b>
                       </div>
                     ))}
                   </div>
@@ -159,7 +160,7 @@ export function PriceHistoryChart({ analysis }: { analysis: CompanyAnalysisBundl
         </ResponsiveContainer>
       </div>
       <p className="chart-footnote">
-        All observations shown are dataset prices at or before {analysis.forecast.cutoffDate}. Index values are calculated from those prices; they are not forecast outcomes.
+        Dataset prices through {formatDate(analysis.forecast.cutoffDate)}. Indexed values are calculated from historical prices, not forecast outcomes.
       </p>
     </section>
   );
@@ -206,14 +207,14 @@ export function PortfolioAllocationChart({
               return (
                 <div className="chart-tooltip">
                   <strong>{item.name}</strong>
-                  <div><span>{item.sector}</span><b>{item.value.toFixed(2)}%</b></div>
+                  <div><span>{item.sector}</span><b>{formatPercentage(item.value, 2)}</b></div>
                 </div>
               );
             }}
           />
         </PieChart>
       </ResponsiveContainer>
-      <div className="allocation-center"><strong>{allocatedPct.toFixed(1)}%</strong><span>allocated</span></div>
+      <div className="allocation-center"><strong>{formatPercentage(allocatedPct, 1)}</strong><span>allocated</span></div>
     </div>
   );
 }
@@ -269,8 +270,8 @@ export function SectorExposureChart({
               return (
                 <div className="chart-tooltip">
                   <strong>{String(label)}</strong>
-                  <div><span>Exposure</span><b>{exposure.toFixed(1)}%</b></div>
-                  <div><span>Limit</span><b>{limit.toFixed(1)}%</b></div>
+                  <div><span>Exposure</span><b>{formatPercentage(exposure, 1)}</b></div>
+                  <div><span>Limit</span><b>{formatPercentage(limit, 1)}</b></div>
                 </div>
               );
             }}

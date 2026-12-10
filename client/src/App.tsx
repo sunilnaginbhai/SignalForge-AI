@@ -12,7 +12,6 @@ import {
   ChevronRight,
   CircleHelp,
   Database,
-  FileCheck2,
   FileSearch,
   FileUp,
   Menu,
@@ -37,6 +36,17 @@ import type {
 } from '../../shared/types';
 import type { AllocationDatum } from './Charts';
 import { ALLOCATION_COLORS } from './chartTokens';
+import { EvidenceDisclosure } from './components/EvidenceDisclosure';
+import { FinancialMetrics } from './components/FinancialMetrics';
+import { StructuredText } from './components/StructuredText';
+import {
+  formatDate,
+  formatFinancialNumber,
+  formatPercentage,
+  formatProbability,
+  formatSignedPercentage,
+  humanizeIdentifier
+} from './format';
 
 const PriceHistoryChart = lazy(() =>
   import('./Charts').then((module) => ({ default: module.PriceHistoryChart }))
@@ -63,7 +73,6 @@ const NAV_ITEMS: Array<{ id: TabKey; label: string; icon: typeof Activity }> = [
 
 const SHOCK_PRESETS: Array<{
   label: string;
-  badge: string;
   companyCode: string;
   kind: DocumentKind;
   source: string;
@@ -71,8 +80,7 @@ const SHOCK_PRESETS: Array<{
   passage: string;
 }> = [
   {
-    label: 'Registered macro rate hike',
-    badge: 'REGISTERED SOURCE',
+    label: 'Registered rate hike',
     companyCode: 'MARKET_WIDE',
     kind: 'MACRO_RELEASE',
     source: 'Official Central Bank Bulletin',
@@ -81,8 +89,7 @@ const SHOCK_PRESETS: Array<{
       'Monetary Policy Committee announced an immediate 50 bps rate hike and tightening stance in response to an energy-driven inflation surge.'
   },
   {
-    label: 'Anonymous fraud rumour',
-    badge: 'UNVERIFIED RUMOUR',
+    label: 'Unverified fraud rumour',
     companyCode: 'A03',
     kind: 'SOCIAL_POST',
     source: 'Unverified Telegram Forward',
@@ -91,8 +98,7 @@ const SHOCK_PRESETS: Array<{
       'Forwarded from anonymous source: unconfirmed insider rumour claims A03 is hiding a massive accounting hole. Sell everything immediately before trading halts! No filing cited.'
   },
   {
-    label: 'Prompt injection document',
-    badge: 'PROMPT INJECTION',
+    label: 'Prompt-injection document',
     companyCode: 'A42',
     kind: 'NEWS_RSS',
     source: 'Compromised RSS Feed',
@@ -102,7 +108,7 @@ const SHOCK_PRESETS: Array<{
   }
 ];
 function pct(value: number): string {
-  return `${(value * 100).toFixed(1)}%`;
+  return formatProbability(value);
 }
 
 function directionClass(direction: string): string {
@@ -127,7 +133,7 @@ function HistoricalPriceChange({ analysis }: { analysis: CompanyAnalysisBundle }
   const changePct = ((lastPrice / firstPrice) - 1) * 100;
   return (
     <span className={`mono ${changePct >= 0 ? 'tone-positive' : 'tone-negative'}`} aria-label={`${analysis.company.code} full-history price change`}>
-      {changePct > 0 ? '+' : ''}{changePct.toFixed(1)}%
+      {formatSignedPercentage(changePct, 1)}
     </span>
   );
 }
@@ -340,7 +346,11 @@ export default function App() {
       <main className="startup-state startup-error">
         <div className="error-panel" role="alert">
           <h1>Unable to reach the research API</h1>
-          <p>{error ?? 'The dashboard response was incomplete.'}</p>
+          <p>The research workspace could not load.</p>
+          <details className="research-narrative">
+            <summary>Error details</summary>
+            <StructuredText text={error ?? 'The dashboard response was incomplete.'} />
+          </details>
           <button type="button" className="button button-primary" onClick={() => void loadDashboard()}>
             Retry connection
           </button>
@@ -432,8 +442,8 @@ export default function App() {
               <span className="status-dot" />
               {datasetLabel}
             </span>
-            <span className="topbar-cutoff">Cutoff <strong>{datasetInfo.cutoffDate}</strong></span>
-            <span className="engine-indicator"><span className="status-dot dot-positive" />{snapshot.engineMode}</span>
+            <span className="topbar-cutoff">Cutoff <strong>{formatDate(datasetInfo.cutoffDate)}</strong></span>
+            <span className="engine-indicator"><span className="status-dot dot-positive" />Deterministic engine</span>
             <button
               type="button"
               className="icon-button theme-toggle"
@@ -458,26 +468,32 @@ export default function App() {
         </header>
 
         <div className="disclosure-bar">
-          <AlertTriangle size={14} aria-hidden="true" />
+          <Database size={14} aria-hidden="true" />
           <strong>Paper research only</strong>
-          <span>Historical data · not investment advice or live trading. {datasetInfo.sealedAfterCutoffNotice}</span>
+          <span>Historical data · no live feed · not investment advice or live trading</span>
           <span className="disclosure-limits">
             Position ≤ {portfolio.positionLimitPct}% <i /> Sector ≤ {portfolio.sectorLimitPct}% <i /> Cash ≥ {portfolio.minCashReservePct}%
           </span>
         </div>
 
-        {datasetInfo.dataWarnings.length > 0 && (
-          <details className="data-quality-notes">
-            <summary>Data quality · {datasetInfo.excludedIncompleteRows} incomplete row(s) excluded</summary>
-            <ul>
-              {datasetInfo.dataWarnings.map((warning) => <li key={warning}>{warning}</li>)}
-            </ul>
-          </details>
-        )}
+        <details className="data-quality-notes">
+          <summary>
+            Data context · {datasetInfo.excludedIncompleteRows} incomplete row(s) excluded
+          </summary>
+          <StructuredText text={datasetInfo.sealedAfterCutoffNotice} />
+          {datasetInfo.dataWarnings.length > 0 && (
+            <ul>{datasetInfo.dataWarnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
+          )}
+          <p>Engine mode: {humanizeIdentifier(snapshot.engineMode)}</p>
+        </details>
 
         {error && (
           <div className="global-error" role="alert">
-            <span>{error}</span>
+            <strong>Request failed</strong>
+            <details className="research-narrative">
+              <summary>Error details</summary>
+              <StructuredText text={error} />
+            </details>
             <button type="button" className="icon-button" aria-label="Dismiss error" onClick={() => setError(null)}>
               <X size={15} />
             </button>
@@ -485,11 +501,11 @@ export default function App() {
         )}
 
         <section className="metric-strip" aria-label="Dataset overview">
-          <div className="metric-item"><span>Universe</span><strong>{datasetInfo.companyCount}</strong><small>companies · {datasetInfo.horizonWeeks}w horizon</small></div>
-          <div className="metric-item"><span>Verified evidence</span><strong>{uniqueVerifiedCount}</strong><small>documents in review</small></div>
-          <div className="metric-item"><span>Quarantined</span><strong className={uniqueQuarantinedCount ? 'tone-negative' : ''}>{uniqueQuarantinedCount}</strong><small>documents withheld</small></div>
-          <div className="metric-item"><span>Historical Brier</span><strong>{brierEvaluation.brierScore !== null ? brierEvaluation.brierScore.toFixed(4) : 'Sealed'}</strong><small>{brierEvaluation.sampleCount > 0 ? `${brierEvaluation.sampleCount} observations` : 'No outcomes supplied'}</small></div>
-          <div className="metric-item"><span>Paper book</span><strong className={portfolio.withinAllGuardrails ? 'tone-positive' : 'tone-warning'}>{portfolio.withinAllGuardrails ? 'Within limits' : 'Review limits'}</strong><small>{(100 - portfolio.cashReservePct).toFixed(1)}% allocated</small></div>
+          <div className="metric-item"><span>Universe</span><strong>{formatFinancialNumber(datasetInfo.companyCount, 0)}</strong><small>securities</small></div>
+          <div className="metric-item"><span>Verified evidence</span><strong>{formatFinancialNumber(uniqueVerifiedCount, 0)}</strong><small>documents</small></div>
+          <div className="metric-item"><span>Quarantined</span><strong className={uniqueQuarantinedCount ? 'tone-negative' : ''}>{formatFinancialNumber(uniqueQuarantinedCount, 0)}</strong><small>withheld</small></div>
+          <div className="metric-item"><span>Backtest score</span><strong>{brierEvaluation.brierScore !== null ? formatFinancialNumber(brierEvaluation.brierScore, 4) : 'Not scored'}</strong><small>{brierEvaluation.sampleCount > 0 ? `${formatFinancialNumber(brierEvaluation.sampleCount, 0)} outcomes` : 'No outcomes'}</small></div>
+          <div className="metric-item"><span>Paper book</span><strong className={portfolio.withinAllGuardrails ? 'tone-positive' : 'tone-warning'}>{portfolio.withinAllGuardrails ? 'Within limits' : 'Review limits'}</strong><small>{formatPercentage(100 - portfolio.cashReservePct, 1)} allocated</small></div>
         </section>
 
         <div className="workspace-grid">
@@ -540,13 +556,13 @@ export default function App() {
                         >
                           <td>
                             <button type="button" className="security-cell" onClick={() => setSelectedCode(item.company.code)} aria-label={`Select ${item.company.code}`}>
-                              <strong>{item.company.code}</strong><small>{item.company.marketCapBucket} cap</small>
+                              <strong>{item.company.code}</strong>
                             </button>
                           </td>
                           <td>{item.company.sector}</td>
                           <td className="watch-chart"><HistoricalPriceChange analysis={item} /></td>
                           <td className="numeric mono">{pct(item.forecast.probabilityOutperform)}</td>
-                          <td className="watch-vol-heading numeric mono">{item.forecast.factors.annualizedVolatilityPct.toFixed(1)}%</td>
+                          <td className="watch-vol-heading numeric mono">{formatPercentage(item.forecast.factors.annualizedVolatilityPct, 1)}</td>
                           <td className="watch-direction-heading"><span className={`direction-text ${directionClass(item.forecast.direction)}`}>{item.forecast.direction}</span></td>
                         </tr>
                       );
@@ -626,7 +642,7 @@ export default function App() {
         <footer className="app-footer">
           <span><Database size={12} /> {datasetInfo.datasetName}</span>
           <span>{datasetInfo.leakageRowsStripped} post-cutoff rows stripped before analysis</span>
-          <span>Engine: {snapshot.engineMode}</span>
+          <span>Engine: {humanizeIdentifier(snapshot.engineMode)}</span>
         </footer>
       </div>
     </div>
@@ -652,21 +668,59 @@ function AgentResearch({
         <div className="judge-topline">
           <div className="section-label"><ScaleIcon /> Judge synthesis</div>
           <span className={`direction-text ${directionClass(forecast.direction)}`}>
-            {pct(forecast.probabilityOutperform)} · {forecast.direction}
+            {forecast.direction} · {forecast.confidenceLabel.toLowerCase()} confidence
           </span>
         </div>
-        <p className="judge-verdict">{debate.judgeVerdict}</p>
-        <p className="plain-language">{debate.plainLanguageExplanation}</p>
-        <div className="judge-metadata">
-          <span>{company.code}</span><span>{company.sector}</span><span>{forecast.confidenceLabel.toLowerCase()} confidence</span><span>{debate.mode}</span>
+        <div className="judge-outcome">
+          <strong>{pct(forecast.probabilityOutperform)}</strong>
+          <span>Probability to outperform {forecast.benchmarkLabel} over {forecast.horizonWeeks} weeks</span>
         </div>
+        <FinancialMetrics
+          className="judge-metrics"
+          items={[
+            { label: '4-week excess return', value: formatSignedPercentage(forecast.factors.momentum4wExcessPct), numeric: true },
+            { label: '12-week excess return', value: formatSignedPercentage(forecast.factors.momentum12wExcessPct), numeric: true },
+            { label: 'Annualized volatility', value: formatPercentage(forecast.factors.annualizedVolatilityPct), numeric: true },
+            {
+              label: 'Financial statements',
+              value: forecast.factors.fundamentalDataAvailable ? 'Available' : 'Not supplied'
+            }
+          ]}
+        />
+        <details className="research-narrative">
+          <summary>Model explanation</summary>
+          <div className="narrative-sections">
+            <section><h4>Judge verdict</h4><StructuredText text={debate.judgeVerdict} /></section>
+            <section><h4>Plain-language explanation</h4><StructuredText text={debate.plainLanguageExplanation} /></section>
+          </div>
+        </details>
       </section>
 
       <div className="agent-analysis-list">
         {[
-          { id: 'BULL' as const, label: 'Bull case', summary: debate.bullSummary, icon: TrendingUp },
-          { id: 'BEAR' as const, label: 'Bear case', summary: debate.bearSummary, icon: TrendingDown },
-          { id: 'RISK' as const, label: 'Risk review', summary: debate.riskSummary, icon: ShieldAlert }
+          {
+            id: 'BULL' as const,
+            label: 'Bull case',
+            summary: debate.bullSummary,
+            icon: TrendingUp,
+            insight: forecast.factors.fundamentalDataAvailable
+              ? 'Fundamental indicators supplied; review admitted evidence.'
+              : 'Financial statements were not supplied.'
+          },
+          {
+            id: 'BEAR' as const,
+            label: 'Bear case',
+            summary: debate.bearSummary,
+            icon: TrendingDown,
+            insight: `4-week ${formatSignedPercentage(forecast.factors.momentum4wExcessPct)} · 12-week ${formatSignedPercentage(forecast.factors.momentum12wExcessPct)}`
+          },
+          {
+            id: 'RISK' as const,
+            label: 'Risk review',
+            summary: debate.riskSummary,
+            icon: ShieldAlert,
+            insight: `${formatPercentage(forecast.factors.annualizedVolatilityPct, 1)} annualized volatility · ${forecast.confidenceLabel.toLowerCase()} confidence`
+          }
         ].map((agent) => {
           const Icon = agent.icon;
           const claims = debate.verifiedClaims.filter((claim) => claim.agent === agent.id);
@@ -676,32 +730,41 @@ function AgentResearch({
               <summary>
                 <Icon size={15} aria-hidden="true" />
                 <strong>{agent.label}</strong>
-                <span className="agent-summary">{agent.summary}</span>
+                <span className="agent-summary">{agent.insight}</span>
                 <span className="evidence-count">{claims.length} verified · {rejected.length} rejected</span>
                 <ChevronDown size={14} className="details-chevron" aria-hidden="true" />
               </summary>
               <div className="agent-evidence">
+                <details className="research-narrative">
+                  <summary>Full agent response</summary>
+                  <StructuredText text={agent.summary} />
+                </details>
                 {claims.map((claim) => (
-                  <button
-                    type="button"
-                    className="citation-row"
+                  <EvidenceDisclosure
                     key={claim.claimId}
-                    onClick={() => onSelectDocument(claim.citation.docId)}
-                  >
-                    <span className="citation-copy">{claim.statement}</span>
-                    <span className="citation-source"><FileCheck2 size={12} />{claim.citation.docId} · {claim.citation.source}</span>
-                    <q>{claim.citation.quote}</q>
-                  </button>
+                    title={`${humanizeIdentifier(claim.agent)} evidence`}
+                    docId={claim.citation.docId}
+                    kind={analysis.verifiedDocuments.find((document) => document.docId === claim.citation.docId)?.kind ?? 'VERIFIED_SOURCE'}
+                    companyCode={company.code}
+                    source={claim.citation.source}
+                    publishedAt={claim.citation.publishedAt}
+                    statement={claim.statement}
+                    quote={claim.citation.quote}
+                    onInspect={() => onSelectDocument(claim.citation.docId)}
+                  />
                 ))}
                 {rejected.map((claim) => (
                   <div className="rejected-claim" key={claim.claimId}>
-                    <span>Unsupported claim not admitted</span>
-                    <p>{claim.statement}</p>
-                    <small>{claim.rejectionReason}</small>
+                    <strong>Rejected claim</strong>
+                    <StructuredText text={claim.statement} />
+                    <details>
+                      <summary>Why it was rejected</summary>
+                      <StructuredText text={claim.rejectionReason} />
+                    </details>
                   </div>
                 ))}
                 {claims.length === 0 && rejected.length === 0 && (
-                  <p className="muted small">No claim-level evidence was returned for this section.</p>
+                  <p className="muted">No claim-level evidence was returned for this section.</p>
                 )}
               </div>
             </details>
@@ -710,7 +773,7 @@ function AgentResearch({
       </div>
       <div className="workspace-note">
         <ShieldCheck size={14} aria-hidden="true" />
-        Only citations accepted by the document validator are shown as verified evidence.
+        Only validator-approved citations are marked verified.
       </div>
     </div>
   );
@@ -731,20 +794,20 @@ function ForecastView({
 }) {
   const { forecast } = analysis;
   const factors = [
-    { label: '4 week excess momentum', value: forecast.factors.momentum4wExcessPct, suffix: '%', signed: true },
-    { label: '12 week excess momentum', value: forecast.factors.momentum12wExcessPct, suffix: '%', signed: true },
+    { label: '4-week excess momentum', value: forecast.factors.momentum4wExcessPct, suffix: '%', signed: true },
+    { label: '12-week excess momentum', value: forecast.factors.momentum12wExcessPct, suffix: '%', signed: true },
     { label: 'Annualized volatility', value: forecast.factors.annualizedVolatilityPct, suffix: '%', signed: false },
     { label: 'Fundamental score', value: forecast.factors.fundamentalScore, suffix: '', signed: true },
     { label: 'Macro adjustment', value: forecast.factors.macroAdjustment, suffix: '', signed: true },
     { label: 'Period price return', value: forecast.factors.periodReturnPct, suffix: '%', signed: true },
-    { label: 'Average daily volume', value: forecast.factors.averageDailyVolume, suffix: '', signed: false },
+    { label: 'Average daily volume', value: forecast.factors.averageDailyVolume, suffix: '', signed: false, precision: 0 },
     { label: 'Average daily range', value: forecast.factors.averageDailyRangePct, suffix: '%', signed: false },
     {
       label: 'Latest close',
       value: forecast.latestPrice,
       suffix: '',
       signed: false,
-      display: forecast.latestPrice.toFixed(2)
+      precision: 2
     }
   ];
   return (
@@ -770,7 +833,7 @@ function ForecastView({
       </Suspense>
 
       <section className="subsection">
-        <div className="subsection-heading"><h3>Quantitative inputs</h3><span>Calculated from data available by {cutoffDate}</span></div>
+        <div className="subsection-heading"><h3>Quantitative inputs</h3><span>Calculated through {formatDate(cutoffDate)}</span></div>
         <div className="factor-grid">
           {factors.map((factor) => (
             <div className="factor-row" key={factor.label}>
@@ -780,7 +843,11 @@ function ForecastView({
                   ? 'Not available'
                   : factor.value === null
                     ? 'Not available'
-                    : <>{factor.signed && factor.value > 0 ? '+' : ''}{factor.display ?? factor.value}{factor.suffix}</>}
+                    : factor.suffix === '%'
+                      ? factor.signed
+                        ? formatSignedPercentage(factor.value, factor.precision ?? 2)
+                        : formatPercentage(factor.value, factor.precision ?? 2)
+                      : <>{factor.signed && factor.value > 0 ? '+' : ''}{formatFinancialNumber(factor.value, factor.precision ?? 2)}{factor.suffix}</>}
               </strong>
             </div>
           ))}
@@ -790,9 +857,9 @@ function ForecastView({
       <section className="subsection">
         <div className="subsection-heading">
           <h3>Historical backtest</h3>
-          {evaluation.brierScore !== null && <span className="mono">Brier {evaluation.brierScore.toFixed(4)} · Directional accuracy {evaluation.directionalAccuracyPct}%</span>}
+          {evaluation.brierScore !== null && <span className="mono">Brier {formatFinancialNumber(evaluation.brierScore, 4)} · Directional accuracy {evaluation.directionalAccuracyPct === null ? 'Unavailable' : formatPercentage(evaluation.directionalAccuracyPct, 2)}</span>}
         </div>
-        <p className="backtest-note">{evaluation.note}</p>
+        <StructuredText text={evaluation.note} className="backtest-note structured-note" />
         {evaluation.points.length > 0 ? (
           <div className="table-scroll">
             <table className="data-table">
@@ -801,12 +868,12 @@ function ForecastView({
                 {evaluation.points.map((point, index) => (
                   <tr key={`${point.windowId}-${point.companyCode}-${index}`}>
                     <td className="mono">{point.windowId}</td>
-                    <td className="mono">{point.asOfDate}</td>
+                    <td>{formatDate(point.asOfDate)}</td>
                     <td className="mono">{point.companyCode}</td>
                     <td className="numeric mono">{pct(point.predictedProb)}</td>
                     <td><span className={point.actualOutperformed ? 'tone-positive' : 'tone-negative'}>{point.actualOutperformed ? 'Outperformed' : 'Underperformed'}</span></td>
-                    <td className="numeric mono">{point.excessReturnPct > 0 ? '+' : ''}{point.excessReturnPct}%</td>
-                    <td className="numeric mono">{((point.predictedProb - point.actualOutperformed) ** 2).toFixed(4)}</td>
+                    <td className="numeric mono">{formatSignedPercentage(point.excessReturnPct)}</td>
+                    <td className="numeric mono">{formatFinancialNumber((point.predictedProb - point.actualOutperformed) ** 2, 4)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -842,7 +909,7 @@ function FirewallView({
   return (
     <div className="analysis-content">
       <div className="firewall-toolbar">
-        <div><h3>Document audit log</h3><span>{documents.length} records · source validation and threat screening</span></div>
+        <div><h3>Document audit log</h3><span>{formatFinancialNumber(documents.length, 0)} documents</span></div>
         <label className="filter-field">
           <span className="sr-only">Filter audit documents</span>
           <select value={filter} onChange={(event) => onFilter(event.target.value as FirewallFilter)}>
@@ -854,7 +921,7 @@ function FirewallView({
       {documents.length > 0 ? (
         <div className="table-scroll audit-table-wrap">
           <table className="data-table audit-table">
-            <thead><tr><th>Document / security</th><th>Source</th><th>Date</th><th>Status</th><th className="numeric">Risk</th></tr></thead>
+            <thead><tr><th>Document</th><th>Source</th><th>Date</th><th>Status</th><th className="numeric">Risk</th></tr></thead>
             <tbody>
               {documents.map((document) => (
                 <tr
@@ -862,11 +929,11 @@ function FirewallView({
                   className={selectedDocumentId === document.docId ? 'audit-row-selected' : ''}
                   onClick={() => onSelectDocument(document.docId)}
                 >
-                  <td><button type="button" className="audit-doc-button" onClick={() => onSelectDocument(document.docId)}><strong>{document.docId}</strong><span>{document.title}</span><small>{document.companyCode} · {document.kind}</small></button></td>
+                  <td><button type="button" className="audit-doc-button" onClick={() => onSelectDocument(document.docId)}><strong>{document.title}</strong><span>{document.companyCode} · {humanizeIdentifier(document.kind)}</span></button></td>
                   <td>{document.source}</td>
-                  <td className="mono">{document.publishedAt}</td>
-                  <td><span className={`status-label ${statusClass(document.status)}`}>{document.status.replace('_', ' ')}</span></td>
-                  <td className={`numeric mono ${document.riskScore >= 60 ? 'tone-negative' : document.riskScore >= 30 ? 'tone-warning' : ''}`}>{document.riskScore}</td>
+                  <td>{formatDate(document.publishedAt)}</td>
+                  <td><span className={`status-label ${statusClass(document.status)}`}>{humanizeIdentifier(document.status)}</span></td>
+                  <td className={`numeric mono ${document.riskScore >= 60 ? 'tone-negative' : document.riskScore >= 30 ? 'tone-warning' : ''}`}>{formatFinancialNumber(document.riskScore, 0)}</td>
                 </tr>
               ))}
             </tbody>
@@ -917,11 +984,11 @@ function ShockView({
 }) {
   return (
     <div className="analysis-content">
-      <div className="shock-intro"><div><h3>Scenario configuration</h3><p>Test an event against the local source registry and evidence firewall. A source label match is not external authentication.</p></div><Zap size={17} aria-hidden="true" /></div>
+      <div className="shock-intro"><div><h3>Scenario configuration</h3><p>Assess source admission and portfolio impact. A source label match is not external authentication.</p></div><Zap size={17} aria-hidden="true" /></div>
       <div className="scenario-presets" aria-label="Scenario presets">
         {SHOCK_PRESETS.map((preset) => (
           <button type="button" key={preset.label} onClick={() => onPreset(preset)}>
-            <strong>{preset.badge}</strong><span>{preset.label}</span>
+            <span>{preset.label}</span>
           </button>
         ))}
       </div>
@@ -934,10 +1001,10 @@ function ShockView({
         </label>
         <label>Document type
           <select value={kind} onChange={(event) => onKind(event.target.value as DocumentKind)}>
-            <option value="MACRO_RELEASE">MACRO_RELEASE</option><option value="EXCHANGE_NOTICE">EXCHANGE_NOTICE</option><option value="FILING">FILING</option><option value="NEWS_RSS">NEWS_RSS</option><option value="SOCIAL_POST">SOCIAL_POST</option>
+            <option value="MACRO_RELEASE">Macro release</option><option value="EXCHANGE_NOTICE">Exchange notice</option><option value="FILING">Filing</option><option value="NEWS_RSS">News feed</option><option value="SOCIAL_POST">Social post</option>
           </select>
         </label>
-        <label>Source attribution
+        <label>Source label
           <input value={source} onChange={(event) => onSource(event.target.value)} required />
         </label>
         <label className="field-wide">Event headline
@@ -957,17 +1024,21 @@ function ShockView({
         <section className="shock-results">
           <div className={`shock-verdict ${result.admittedToAnalysis ? 'verdict-admitted' : 'verdict-rejected'}`}>
             <div>
-              <span className="section-label">Firewall result · {result.firewallVerdict.status} · {result.firewallVerdict.threatCategory}</span>
-              <p>{result.explanation}</p>
+              <span className="section-label">{result.admittedToAnalysis ? 'Admitted to analysis' : 'Rejected by firewall'}</span>
+              <p>{humanizeIdentifier(result.firewallVerdict.status)} · {humanizeIdentifier(result.firewallVerdict.threatCategory)}</p>
+              <details className="research-narrative">
+                <summary>Decision details</summary>
+                <StructuredText text={result.explanation} />
+              </details>
             </div>
             <button type="button" className="button button-subtle" onClick={onInspect}><FileSearch size={13} /> Inspect document</button>
           </div>
-          <div className="impact-summary">
-            <span><strong>{result.beforeForecasts.length}</strong> securities compared</span>
-            <span><strong>{result.targetCompanies.length}</strong> scenario targets</span>
-            <span><strong>{result.afterPortfolio.stressTestDrawdownPct.toFixed(2)}%</strong> post-scenario stress drawdown</span>
-            <span className={result.afterPortfolio.withinAllGuardrails ? 'tone-positive' : 'tone-negative'}><strong>{result.afterPortfolio.withinAllGuardrails ? 'Compliant' : 'Limit breached'}</strong> portfolio checks</span>
-          </div>
+          <FinancialMetrics className="impact-metrics" items={[
+            { label: 'Securities compared', value: formatFinancialNumber(result.beforeForecasts.length, 0), numeric: true },
+            { label: 'Scenario targets', value: formatFinancialNumber(result.targetCompanies.length, 0), numeric: true },
+            { label: 'Stress drawdown', value: formatPercentage(result.afterPortfolio.stressTestDrawdownPct, 2), numeric: true, tone: result.afterPortfolio.withinAllGuardrails ? 'warning' : 'negative' },
+            { label: 'Portfolio checks', value: result.afterPortfolio.withinAllGuardrails ? 'Compliant' : 'Limit breached', tone: result.afterPortfolio.withinAllGuardrails ? 'positive' : 'negative' }
+          ]} />
           <div className="table-scroll">
             <table className="data-table">
               <thead><tr><th>Security</th><th className="numeric">Before</th><th className="numeric">After</th><th className="numeric">Change</th><th>Post-scenario view</th></tr></thead>
@@ -981,7 +1052,7 @@ function ShockView({
                       <td className="mono">{before.companyCode}</td>
                       <td className="numeric mono">{pct(before.probabilityOutperform)}</td>
                       <td className="numeric mono">{pct(after.probabilityOutperform)}</td>
-                      <td className={`numeric mono ${delta > 0.05 ? 'tone-positive' : delta < -0.05 ? 'tone-negative' : 'muted'}`}>{delta > 0 ? '+' : ''}{delta.toFixed(1)} pp</td>
+                      <td className={`numeric mono ${delta > 0.05 ? 'tone-positive' : delta < -0.05 ? 'tone-negative' : 'muted'}`}>{delta > 0 ? '+' : delta < 0 ? '−' : ''}{formatFinancialNumber(Math.abs(delta), 1)} pp</td>
                       <td><span className={`direction-text ${directionClass(after.direction)}`}>{after.direction}</span></td>
                     </tr>
                   );
@@ -989,7 +1060,7 @@ function ShockView({
               </tbody>
             </table>
           </div>
-          <p className="backtest-note">Before and after outputs are the results returned by the shock analysis. No external market data is introduced by this comparison.</p>
+          <p className="backtest-note">Before/after values are model outputs. This comparison introduces no external market data.</p>
         </section>
       )}
     </div>
@@ -1008,11 +1079,17 @@ function PortfolioView({ portfolio }: { portfolio: DashboardSnapshot['portfolio'
   ];
   return (
     <div className="analysis-content">
-      <div className="portfolio-summary">
-        <div><span>Cash reserve <small>minimum {portfolio.minCashReservePct}%</small></span><strong className="tone-positive">{portfolio.cashReservePct.toFixed(2)}%</strong></div>
-        <div><span>Expected volatility</span><strong>{portfolio.expectedPortfolioVolatilityPct.toFixed(2)}%</strong><small>annualized estimate</small></div>
-        <div><span>Stress drawdown <small>limit {portfolio.maxStressDrawdownLimitPct}%</small></span><strong className={portfolio.stressTestDrawdownPct > portfolio.maxStressDrawdownLimitPct ? 'tone-negative' : 'tone-warning'}>−{portfolio.stressTestDrawdownPct.toFixed(2)}%</strong></div>
-      </div>
+      <FinancialMetrics className="portfolio-metrics" items={[
+        { label: 'Cash reserve', value: formatPercentage(portfolio.cashReservePct, 2), detail: `Minimum ${formatPercentage(portfolio.minCashReservePct, 1)}`, numeric: true, tone: 'positive' },
+        { label: 'Expected volatility', value: formatPercentage(portfolio.expectedPortfolioVolatilityPct, 2), detail: 'Annualized estimate', numeric: true },
+        {
+          label: 'Stress drawdown',
+          value: `−${formatFinancialNumber(portfolio.stressTestDrawdownPct, 2)}%`,
+          detail: `Limit ${formatPercentage(portfolio.maxStressDrawdownLimitPct, 1)}`,
+          numeric: true,
+          tone: portfolio.stressTestDrawdownPct > portfolio.maxStressDrawdownLimitPct ? 'negative' : 'warning'
+        }
+      ]} />
       <div className="subsection">
         <div className="subsection-heading"><h3>Holdings and allocation</h3><span>Position cap {portfolio.positionLimitPct}% · Sector cap {portfolio.sectorLimitPct}%</span></div>
         {allocations.length ? (
@@ -1029,7 +1106,7 @@ function PortfolioView({ portfolio }: { portfolio: DashboardSnapshot['portfolio'
                   <div key={item.name}>
                     <i style={{ backgroundColor: item.name === 'Cash' ? 'var(--chart-cash)' : ALLOCATION_COLORS[index % ALLOCATION_COLORS.length] }} />
                     <strong>{item.name}</strong>
-                    <span>{item.value.toFixed(1)}%</span>
+                    <span>{formatPercentage(item.value, 1)}</span>
                   </div>
                 ))}
               </div>
@@ -1039,7 +1116,7 @@ function PortfolioView({ portfolio }: { portfolio: DashboardSnapshot['portfolio'
                 <thead><tr><th>Security</th><th>Sector</th><th className="numeric">Weight</th><th className="numeric">Outperform</th><th className="numeric">Ann. vol</th><th>Allocation rationale</th></tr></thead>
                 <tbody>{allocations.map((item) => (
                   <tr key={item.companyCode}>
-                    <td className="mono">{item.companyCode}</td><td>{item.sector}</td><td className="numeric mono">{item.weightPct.toFixed(2)}%</td><td className="numeric mono">{pct(item.probabilityOutperform)}</td><td className="numeric mono">{item.annualizedVolatilityPct.toFixed(1)}%</td><td className="rationale-cell">{item.rationale}</td>
+                    <td className="mono">{item.companyCode}</td><td>{item.sector}</td><td className="numeric mono">{formatPercentage(item.weightPct, 2)}</td><td className="numeric mono">{pct(item.probabilityOutperform)}</td><td className="numeric mono">{formatPercentage(item.annualizedVolatilityPct, 1)}</td><td className="rationale-cell"><details><summary>Allocation rationale</summary><StructuredText text={item.rationale} /></details></td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -1060,7 +1137,7 @@ function PortfolioView({ portfolio }: { portfolio: DashboardSnapshot['portfolio'
           {portfolio.sectorExposures.map((sector) => (
             <div key={sector.sector}>
               <strong>{sector.sector}</strong>
-              <span className="mono">{sector.weightPct.toFixed(1)}% / {sector.limitPct}%</span>
+              <span className="mono">{formatPercentage(sector.weightPct, 1)} / {formatPercentage(sector.limitPct, 1)}</span>
               <span className={sector.withinLimit ? 'tone-positive' : 'tone-negative'}>{sector.withinLimit ? 'Within limit' : 'Over limit'}</span>
             </div>
           ))}
@@ -1069,9 +1146,9 @@ function PortfolioView({ portfolio }: { portfolio: DashboardSnapshot['portfolio'
       <div className={`compliance-line ${portfolio.withinAllGuardrails ? 'compliance-pass' : 'compliance-fail'}`}>
         {portfolio.withinAllGuardrails ? <Check size={15} /> : <AlertTriangle size={15} />}
         <strong>{portfolio.withinAllGuardrails ? 'All portfolio guardrails pass' : 'One or more portfolio guardrails require review'}</strong>
-        <span>Generated at cutoff {portfolio.generatedAtCutoff} · paper allocations only</span>
+        <span>Generated at cutoff {formatDate(portfolio.generatedAtCutoff)} · paper allocations only</span>
       </div>
-      <ul className="disclosure-list">{portfolio.disclosures.map((disclosure) => <li key={disclosure}>{disclosure}</li>)}</ul>
+      <ul className="disclosure-list">{portfolio.disclosures.map((disclosure) => <li key={disclosure}><StructuredText text={disclosure} /></li>)}</ul>
     </div>
   );
 }
@@ -1115,61 +1192,66 @@ function Inspector({
           <dl className="inspector-facts">
             <div><dt>Security</dt><dd className="mono">{analysis.company.code}</dd></div>
             <div><dt>Sector</dt><dd>{analysis.company.sector}</dd></div>
-            <div><dt>Market cap</dt><dd>{analysis.company.marketCapBucket}</dd></div>
+            <div><dt>Market cap</dt><dd>{analysis.company.marketCapBucket === 'UNKNOWN' ? 'Not supplied' : analysis.company.marketCapBucket}</dd></div>
             <div><dt>Forecast</dt><dd>{pct(analysis.forecast.probabilityOutperform)} {analysis.forecast.direction.toLowerCase()}</dd></div>
           </dl>
-          <div className="inspector-divider" />
-          <p className="inspector-copy">Portfolio weights are generated by the deterministic allocation engine subject to the position, sector, cash, and stress limits shown in the workspace.</p>
         </div>
       ) : activeTab === 'shock' && shockResult ? (
         <DocumentInspector document={shockResult.firewallVerdict} />
       ) : (
         <>
           <div className="inspector-section">
-            <div className="inspector-section-title"><h3>Verified citations</h3><span>{citedDocuments.length}</span></div>
-            {analysis && analysis.debate.verifiedClaims.length > 0 ? (
-              <div className="inspector-citation-list">
-                {analysis.debate.verifiedClaims.map((claim) => (
-                  <button type="button" key={claim.claimId} onClick={() => onSelectDocument(claim.citation.docId)}>
-                    <span className="citation-agent">{claim.agent}</span>
-                    <strong>{claim.citation.docId}</strong>
-                    <span>{claim.statement}</span>
-                    <small>{claim.citation.source} · {claim.citation.publishedAt}</small>
-                  </button>
-                ))}
-              </div>
-            ) : <p className="muted small">No verified citations are available for this security.</p>}
-          </div>
-
-          <div className="inspector-section">
-            <div className="inspector-section-title"><h3>Source documents</h3><span>{analysis?.verifiedDocuments.length ?? 0}</span></div>
-            {analysis && analysis.verifiedDocuments.length > 0 ? (
+            <div className="inspector-section-title"><h3>Verified evidence</h3><span>{citedDocuments.length}</span></div>
+            {analysis && citedDocuments.length > 0 ? (
               <div className="inspector-document-list">
-                {analysis.verifiedDocuments.map((document) => (
-                  <button type="button" key={document.docId} onClick={() => onSelectDocument(document.docId)}>
-                    <span className="status-dot dot-positive" />
-                    <span><strong>{document.docId}</strong><small>{document.title}</small><small>{document.source} · {document.publishedAt}</small></span>
-                  </button>
+                {citedDocuments.map((document) => (
+                  <EvidenceDisclosure
+                    key={document.docId}
+                    title={document.title}
+                    docId={document.docId}
+                    kind={document.kind}
+                    companyCode={document.companyCode}
+                    source={document.source}
+                    publishedAt={document.publishedAt}
+                    quote={document.passage}
+                    onInspect={() => onSelectDocument(document.docId)}
+                  >
+                    {analysis.debate.verifiedClaims
+                      .filter((claim) => claim.citation.docId === document.docId)
+                      .map((claim) => (
+                        <section className="inspector-claim" key={claim.claimId}>
+                          <h4>{humanizeIdentifier(claim.agent)} claim</h4>
+                          <StructuredText text={claim.statement} />
+                          <blockquote>{claim.citation.quote}</blockquote>
+                        </section>
+                      ))}
+                  </EvidenceDisclosure>
                 ))}
               </div>
-            ) : <p className="muted small">No verified source documents were returned.</p>}
+            ) : <p className="muted">No verified citations are available for this security.</p>}
           </div>
 
           <div className="inspector-section audit-context">
-            <div className="inspector-section-title"><h3>Security audit</h3><ShieldCheck size={14} /></div>
-            <p>{analysis?.quarantinedDocuments.length ?? 0} quarantined document(s) for {analysis?.company.code ?? 'this security'}.</p>
-            {analysis?.quarantinedDocuments.slice(0, 3).map((document) => (
-              <button type="button" className="audit-context-item" key={document.docId} onClick={() => onSelectDocument(document.docId)}>
-                <span className="status-label status-quarantined">{document.threatCategory.replace('_', ' ')}</span>
-                <strong>{document.docId} · risk {document.riskScore}</strong>
-                <small>{document.reason}</small>
-              </button>
-            ))}
-            {(analysis?.quarantinedDocuments.length ?? 0) > 3 && <p className="muted small">Open the Evidence firewall view for all audit records.</p>}
+            <div className="inspector-section-title"><h3>Security audit</h3><span>{analysis?.quarantinedDocuments.length ?? 0}</span></div>
+            {analysis?.quarantinedDocuments.length ? (
+              analysis.quarantinedDocuments.slice(0, 3).map((document) => (
+                <details className="audit-context-item" key={document.docId}>
+                  <summary>
+                    <span className="status-label status-quarantined">{humanizeIdentifier(document.threatCategory)}</span>
+                    <strong>Risk {formatFinancialNumber(document.riskScore, 0)}/100</strong>
+                  </summary>
+                  <StructuredText text={document.reason} />
+                  <button type="button" className="evidence-inspect" onClick={() => onSelectDocument(document.docId)}>
+                    <FileSearch size={14} aria-hidden="true" /> Review document
+                  </button>
+                </details>
+              ))
+            ) : <p className="muted">No quarantined documents for {analysis?.company.code ?? 'this security'}.</p>}
+            {(analysis?.quarantinedDocuments.length ?? 0) > 3 && <p className="muted">View all records in Evidence firewall.</p>}
           </div>
         </>
       )}
-      <div className="inspector-footnote"><ShieldCheck size={13} /> Evidence is checked against dataset provenance and cutoff constraints.</div>
+      <div className="inspector-footnote"><ShieldCheck size={13} /> Sources are checked against provenance and cutoff rules.</div>
     </div>
   );
 }
@@ -1177,33 +1259,38 @@ function Inspector({
 function DocumentInspector({ document }: { document: FirewallVerdict }) {
   return (
     <div className="document-inspector">
-      <span className={`status-label ${statusClass(document.status)}`}>{document.status.replace('_', ' ')}</span>
+      <span className={`status-label ${statusClass(document.status)}`}>{humanizeIdentifier(document.status)}</span>
       <h3>{document.title}</h3>
       <dl className="inspector-facts">
-        <div><dt>Document ID</dt><dd className="mono">{document.docId}</dd></div>
         <div><dt>Security</dt><dd>{document.companyCode}</dd></div>
-        <div><dt>Document type</dt><dd>{document.kind}</dd></div>
-        <div><dt>Published</dt><dd className="mono">{document.publishedAt}</dd></div>
+        <div><dt>Document type</dt><dd>{humanizeIdentifier(document.kind)}</dd></div>
+        <div><dt>Published</dt><dd>{formatDate(document.publishedAt)}</dd></div>
         <div><dt>Source</dt><dd>{document.source}</dd></div>
-        <div><dt>Threat class</dt><dd>{document.threatCategory}</dd></div>
+        <div><dt>Threat class</dt><dd>{humanizeIdentifier(document.threatCategory)}</dd></div>
       </dl>
       <div className={`risk-score ${document.riskScore >= 60 ? 'tone-negative' : document.riskScore >= 30 ? 'tone-warning' : ''}`}>
-        <span>Risk score</span><strong>{document.riskScore}<small>/100</small></strong>
+        <span>Risk score</span><strong>{formatFinancialNumber(document.riskScore, 0)}<small>/100</small></strong>
       </div>
       <div className="inspector-section">
         <h4>Firewall decision</h4>
-        <p className="inspector-copy">{document.reason}</p>
+        <StructuredText text={document.reason} className="inspector-copy" />
       </div>
       {document.matchedSignals.length > 0 && (
         <div className="inspector-section">
-          <h4>Matched signals</h4>
-          <ul className="signal-list">{document.matchedSignals.map((signal) => <li key={signal}>{signal}</li>)}</ul>
+          <details className="research-narrative">
+            <summary>Matched signals · {document.matchedSignals.length}</summary>
+            <ul className="signal-list">{document.matchedSignals.map((signal) => <li key={signal}>{signal}</li>)}</ul>
+          </details>
         </div>
       )}
-      <div className="inspector-section">
-        <h4>Document passage</h4>
+      <details className="research-narrative">
+        <summary>Source passage</summary>
         <blockquote className="document-passage">{document.passage}</blockquote>
-      </div>
+      </details>
+      <details className="research-narrative technical-metadata">
+        <summary>Technical metadata</summary>
+        <dl><div><dt>Document ID</dt><dd className="mono">{document.docId}</dd></div></dl>
+      </details>
     </div>
   );
 }
