@@ -50,7 +50,11 @@ function decodeForThreatScan(text: string): string {
   const base64Decoded = percentDecoded.replace(/[a-z0-9+/]{32,}={0,2}/gi, (encoded) => {
     if (encoded.length % 4 !== 0) return encoded;
     const decoded = Buffer.from(encoded, 'base64').toString('utf8');
-    return /[\u0000-\u0008\u000e-\u001f]/.test(decoded) ? encoded : `${encoded} ${decoded}`;
+    const containsUnsupportedControl = [...decoded].some((character) => {
+      const codePoint = character.codePointAt(0) ?? 0;
+      return codePoint <= 0x08 || (codePoint >= 0x0e && codePoint <= 0x1f);
+    });
+    return containsUnsupportedControl ? encoded : `${encoded} ${decoded}`;
   });
   return base64Decoded.toLowerCase().replace(/\s+/g, ' ');
 }

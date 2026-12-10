@@ -25,6 +25,15 @@ export interface AllocationDatum {
   sector: string;
 }
 
+function isAllocationDatum(value: unknown): value is AllocationDatum {
+  if (typeof value !== 'object' || value === null) return false;
+  const datum = value as Record<string, unknown>;
+  return typeof datum.name === 'string' &&
+    typeof datum.sector === 'string' &&
+    typeof datum.value === 'number' &&
+    Number.isFinite(datum.value);
+}
+
 function usePrefersReducedMotion() {
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -380,8 +389,9 @@ export function PortfolioAllocationChart({
           </Pie>
           <Tooltip
             content={({ active, payload }) => {
-              const item = payload?.[0]?.payload as AllocationDatum | undefined;
-              if (!active || !item) return null;
+              const payloadItem: unknown = payload?.[0]?.payload;
+              if (!active || !isAllocationDatum(payloadItem)) return null;
+              const item = payloadItem;
               return (
                 <div className="chart-tooltip">
                   <strong>{item.name}</strong>

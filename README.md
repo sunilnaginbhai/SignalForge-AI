@@ -180,13 +180,14 @@ npm run export:outputs
 Run the local checks:
 
 ```powershell
+npm run lint
 npm test
 npm run typecheck
 npm run build
 ```
 
-Latest verified run: **26 tests passed**, server/client TypeScript checks and
-the production build passed. `npm audit` reported zero vulnerabilities. A
+Latest verified run: **26 tests passed**, lint, server/client TypeScript checks
+and the production build passed. `npm audit` reported zero vulnerabilities. A
 sanitized deterministic production API smoke test loaded the local historical
 CSV (10 companies; 9 Dec 2026 cutoff), returned 30/30 locally accepted claim
 citation checks, passed portfolio constraints, and completed the dashboard

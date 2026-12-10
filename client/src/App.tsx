@@ -36,7 +36,6 @@ import type {
   FirewallVerdict,
   MarketShockResult
 } from '../../shared/types';
-import type { AllocationDatum } from './Charts';
 import { ALLOCATION_COLORS } from './chartTokens';
 import { EvidenceDisclosure } from './components/EvidenceDisclosure';
 import { FinancialMetrics } from './components/FinancialMetrics';
@@ -67,6 +66,25 @@ type TabKey = 'debate' | 'forecast' | 'firewall' | 'shock' | 'portfolio';
 type WatchSortKey = 'code' | 'sector' | 'probability' | 'volatility' | 'direction';
 type FirewallFilter = 'ALL' | 'VERIFIED' | 'SOURCE_MATCHED' | 'QUARANTINED';
 type Theme = 'light' | 'dark';
+
+const DOCUMENT_KINDS: DocumentKind[] = [
+  'FILING',
+  'EARNINGS_TRANSCRIPT',
+  'MACRO_RELEASE',
+  'EXCHANGE_NOTICE',
+  'NEWS_RSS',
+  'SOCIAL_POST',
+  'HISTORICAL_MARKET_DATA'
+];
+
+function isFirewallFilter(value: string): value is FirewallFilter {
+  return value === 'ALL' || value === 'VERIFIED' ||
+    value === 'SOURCE_MATCHED' || value === 'QUARANTINED';
+}
+
+function isDocumentKind(value: string): value is DocumentKind {
+  return DOCUMENT_KINDS.some((kind) => kind === value);
+}
 
 const SIDEBAR_DEFAULT_WIDTH = 260;
 const SIDEBAR_MIN_WIDTH = 200;
@@ -206,7 +224,7 @@ function ChartLoadingState({ label }: { label: string }) {
 function escapeMarkdown(value: string): string {
   return value
     .replace(/\r?\n/g, ' ')
-    .replace(/[\\`*_{}\[\]()#+.!|>]/g, (character) => `\\${character}`);
+    .replace(/[\\`*_{}\x5b\]()#+.!|>]/g, (character) => `\\${character}`);
 }
 
 function downloadResearchReport(
@@ -483,18 +501,6 @@ function ResearchWorkspace({ onReturnHome }: { onReturnHome: () => void }) {
     });
   }, [snapshot, watchSearch, sortKey, sortAscending]);
 
-  const firewallDocuments = useMemo(() => {
-    if (!snapshot) return [];
-    const unique = new Map<string, FirewallVerdict>();
-    snapshot.analyses.forEach((analysis) => {
-      [...analysis.verifiedDocuments, ...analysis.quarantinedDocuments].forEach((document) => {
-        unique.set(document.docId, document);
-      });
-    });
-    const all = [...unique.values()];
-    return firewallFilter === 'ALL' ? all : all.filter((doc) => doc.status === firewallFilter);
-  }, [snapshot, firewallFilter]);
-
   const allDocuments = useMemo(() => {
     if (!snapshot) return [];
     const unique = new Map<string, FirewallVerdict>();
@@ -505,6 +511,13 @@ function ResearchWorkspace({ onReturnHome }: { onReturnHome: () => void }) {
     });
     return [...unique.values()];
   }, [snapshot]);
+
+  const firewallDocuments = useMemo(
+    () => firewallFilter === 'ALL'
+      ? allDocuments
+      : allDocuments.filter((document) => document.status === firewallFilter),
+    [allDocuments, firewallFilter]
+  );
 
   const selectedDocument = allDocuments.find((document) => document.docId === inspectorDocumentId);
   const { datasetInfo, brierEvaluation, portfolio, citationMetrics } = snapshot ?? {
@@ -1326,7 +1339,13 @@ function FirewallView({
         <div><h3>Document audit log</h3><span>{formatFinancialNumber(documents.length, 0)} documents</span></div>
         <label className="filter-field">
           <span className="sr-only">Filter audit documents</span>
-          <select value={filter} onChange={(event) => onFilter(event.target.value as FirewallFilter)}>
+          <select
+            value={filter}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              if (isFirewallFilter(value)) onFilter(value);
+            }}
+          >
             {filters.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
           <ChevronDown size={13} aria-hidden="true" />
@@ -1414,7 +1433,13 @@ function ShockView({
           </select>
         </label>
         <label>Document type
-          <select value={kind} onChange={(event) => onKind(event.target.value as DocumentKind)}>
+          <select
+            value={kind}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              if (isDocumentKind(value)) onKind(value);
+            }}
+          >
             <option value="MACRO_RELEASE">Macro release</option><option value="EXCHANGE_NOTICE">Exchange notice</option><option value="FILING">Filing</option><option value="NEWS_RSS">News feed</option><option value="SOCIAL_POST">Social post</option>
           </select>
         </label>
