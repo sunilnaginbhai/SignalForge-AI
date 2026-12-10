@@ -14,9 +14,25 @@ import { evaluateEvidenceFirewall } from '../server/src/firewall/firewall.js';
 import { evaluateBrierScore, forecastCompany } from '../server/src/forecasting/forecaster.js';
 import { buildPaperPortfolio, DEFAULT_PORTFOLIO_LIMITS } from '../server/src/portfolio/portfolio.js';
 import { buildDashboardSnapshot, runMarketShockTest } from '../server/src/shock/shock.js';
+import { calculateTechnicalIndicators, latestTechnicalIndicators } from '../shared/technicalIndicators.js';
 
 function loadSyntheticFixture(): MarketDataset {
   return enforceCutoffAndValidate(structuredClone(SYNTHETIC_TEST_FIXTURE));
+}
+
+function makePriceBars(closes: number[]) {
+  return closes.map((close, index) => {
+    const date = new Date(Date.UTC(2026, 0, index + 1)).toISOString().slice(0, 10);
+    return {
+      date,
+      open: close,
+      high: close + 1,
+      low: close - 1,
+      close,
+      benchmarkClose: close,
+      volume: 1_000
+    };
+  });
 }
 
 describe('financial display formatting', () => {
@@ -38,6 +54,42 @@ describe('financial display formatting', () => {
     expect(() => formatDate('not-a-date')).toThrow('Cannot format invalid date');
     expect(() => formatDate('2026-02-31')).toThrow('Cannot format invalid date');
     expect(() => formatSourceTimestamp('2026-12-09 25:00:00+05:30')).toThrow('Cannot format invalid source timestamp');
+  });
+});
+
+describe('historical technical indicators', () => {
+  it('calculates RSI, SMA, EMA, MACD, and its signal without inventing warmup values', () => {
+    const prices = makePriceBars(Array.from({ length: 40 }, (_, index) => 100 + index));
+    const points = calculateTechnicalIndicators(prices);
+    const latest = latestTechnicalIndicators(points);
+
+    expect(points[13].rsi14).toBeNull();
+    expect(points[14].rsi14).toBe(100);
+    expect(points[18].sma20).toBeNull();
+    expect(latest.sma20).toBe(129.5);
+    expect(latest.ema12).toBeGreaterThan(latest.ema26!);
+    expect(latest.macd).toBeGreaterThan(0);
+    expect(latest.macdSignal).not.toBeNull();
+    expect(points.map((point) => point.date)).toEqual(prices.map((price) => price.date));
+  });
+
+  it('returns a neutral RSI and zero MACD for flat prices, and rejects invalid closes', () => {
+    const points = calculateTechnicalIndicators(makePriceBars(Array(40).fill(100)));
+    const latest = latestTechnicalIndicators(points);
+
+    expect(latest.rsi14).toBe(50);
+    expect(latest.macd).toBe(0);
+    expect(latest.macdSignal).toBe(0);
+    expect(latestTechnicalIndicators([])).toEqual({
+      rsi14: null,
+      sma20: null,
+      ema12: null,
+      ema26: null,
+      macd: null,
+      macdSignal: null
+    });
+    expect(() => calculateTechnicalIndicators([{ ...makePriceBars([100])[0], close: Number.NaN }]))
+      .toThrow('invalid close');
   });
 });
 
@@ -383,7 +435,8 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
           periodReturnPct: 10,
           averageDailyVolume: 1000,
           averageDailyRangePct: 2,
-          fundamentalDataAvailable: true
+          fundamentalDataAvailable: true,
+          technicalIndicators: { rsi14: null, sma20: null, ema12: null, ema26: null, macd: null, macdSignal: null }
         }
       },
       {
@@ -406,7 +459,8 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
           periodReturnPct: 9,
           averageDailyVolume: 1000,
           averageDailyRangePct: 2,
-          fundamentalDataAvailable: true
+          fundamentalDataAvailable: true,
+          technicalIndicators: { rsi14: null, sma20: null, ema12: null, ema26: null, macd: null, macdSignal: null }
         }
       },
       {
@@ -429,7 +483,8 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
           periodReturnPct: 8,
           averageDailyVolume: 1000,
           averageDailyRangePct: 2,
-          fundamentalDataAvailable: true
+          fundamentalDataAvailable: true,
+          technicalIndicators: { rsi14: null, sma20: null, ema12: null, ema26: null, macd: null, macdSignal: null }
         }
       }
     ];

@@ -12,6 +12,7 @@ import {
   ChevronRight,
   CircleHelp,
   Database,
+  Download,
   FileSearch,
   FileUp,
   Menu,
@@ -178,6 +179,103 @@ function EmptyState({ title, detail }: { title: string; detail: string }) {
 
 function ChartLoadingState({ label }: { label: string }) {
   return <div className="chart-loading" role="status">{label}</div>;
+}
+
+function escapeMarkdown(value: string): string {
+  return value
+    .replace(/\r?\n/g, ' ')
+    .replace(/[\\`*_{}\[\]()#+.!|>]/g, (character) => `\\${character}`);
+}
+
+function downloadResearchReport(
+  analysis: CompanyAnalysisBundle,
+  snapshot: DashboardSnapshot
+): void {
+  const { company, forecast, debate } = analysis;
+  const technical = forecast.factors.technicalIndicators;
+  const lines = [
+    `# SignalForge research report: ${escapeMarkdown(company.code)}`,
+    '',
+    `Generated: ${new Date().toISOString()}`,
+    `Dataset: ${escapeMarkdown(snapshot.datasetInfo.datasetName)}`,
+    `Origin: ${snapshot.datasetInfo.origin}`,
+    `Mode: Historical data`,
+    `Cutoff: ${snapshot.datasetInfo.cutoffDate}`,
+    `Benchmark: ${escapeMarkdown(forecast.benchmarkLabel)}`,
+    '',
+    '## Forecast',
+    '',
+    `Direction: ${forecast.direction}`,
+    `Outperformance probability: ${(forecast.probabilityOutperform * 100).toFixed(1)}% (uncalibrated model estimate)`,
+    `Horizon: ${forecast.horizonWeeks} weeks`,
+    `Signal strength: ${forecast.confidenceLabel}`,
+    '',
+    '## Quantitative context',
+    '',
+    `Four week excess momentum: ${forecast.factors.momentum4wExcessPct}%`,
+    `Twelve week excess momentum: ${forecast.factors.momentum12wExcessPct}%`,
+    `Annualized realized volatility: ${forecast.factors.annualizedVolatilityPct}%`,
+    `RSI 14: ${technical.rsi14 ?? 'Not available'}`,
+    `SMA 20: ${technical.sma20 ?? 'Not available'}`,
+    `EMA 12: ${technical.ema12 ?? 'Not available'}`,
+    `EMA 26: ${technical.ema26 ?? 'Not available'}`,
+    `MACD: ${technical.macd ?? 'Not available'}`,
+    `MACD signal 9: ${technical.macdSignal ?? 'Not available'}`,
+    '',
+    '## Research perspectives',
+    '',
+    `### Bull case`,
+    escapeMarkdown(debate.bullSummary),
+    '',
+    `### Bear case`,
+    escapeMarkdown(debate.bearSummary),
+    '',
+    `### Risk review`,
+    escapeMarkdown(debate.riskSummary),
+    '',
+    `### Judge synthesis`,
+    escapeMarkdown(debate.judgeVerdict),
+    '',
+    '## Verified claims',
+    '',
+    ...(debate.verifiedClaims.length
+      ? debate.verifiedClaims.flatMap((claim) => [
+          `### ${escapeMarkdown(claim.claimId)}`,
+          escapeMarkdown(claim.statement),
+          `Source label: ${escapeMarkdown(claim.citation.source)}`,
+          `Document date: ${claim.citation.publishedAt}`,
+          `Evidence ID: \`${escapeMarkdown(claim.citation.docId)}\``,
+          `> ${escapeMarkdown(claim.citation.quote)}`,
+          ''
+        ])
+      : ['No claims passed local citation checks.', '']),
+    '## Rejected claims',
+    '',
+    ...(debate.rejectedClaims.length
+      ? debate.rejectedClaims.flatMap((claim) => [
+          `### ${escapeMarkdown(claim.claimId)}`,
+          escapeMarkdown(claim.statement),
+          `Reason: ${escapeMarkdown(claim.rejectionReason)}`,
+          `Attempted evidence ID: \`${escapeMarkdown(claim.attemptedCitation.docId)}\``,
+          ''
+        ])
+      : ['No candidate claims were rejected.', '']),
+    '## Limitations and disclosure',
+    '',
+    `Citation coverage across this dashboard: ${snapshot.citationMetrics.coveragePct === null ? 'not measured' : `${snapshot.citationMetrics.coveragePct}%`}.`,
+    'Local citation checks do not prove source authenticity or semantic truth. No publisher URL is available in this dataset.',
+    'Historical estimates are not calibrated forecasts, not investment advice, and not a promise of performance.',
+    'Paper research only. No real trades are placed.'
+  ];
+  const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = `signalforge-${company.code.replace(/[^A-Za-z0-9._-]/g, '_')}-${forecast.cutoffDate}.md`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
 }
 
 export default function App() {
@@ -626,12 +724,25 @@ export default function App() {
 
             <section className="analysis-panel" aria-labelledby="analysis-heading">
               <div className="panel-heading analysis-heading">
-                <div>
+                <div className="analysis-heading-main">
                   <h2 id="analysis-heading">{activeSection}</h2>
                   <span>{selectedAnalysis ? `${selectedAnalysis.company.code} · ${selectedAnalysis.company.sector}` : 'Select a security to review'}</span>
                 </div>
-                {loading && <span className="inline-loading"><Activity size={13} /> Updating</span>}
-                {selectedAnalysis && <span className="analysis-horizon">{selectedAnalysis.forecast.horizonWeeks} week horizon</span>}
+                <div className="analysis-heading-actions">
+                  {loading && <span className="inline-loading"><Activity size={13} /> Updating</span>}
+                  {selectedAnalysis && <span className="analysis-horizon">{selectedAnalysis.forecast.horizonWeeks} week horizon</span>}
+                  {selectedAnalysis && (
+                    <button
+                      type="button"
+                      className="button button-secondary report-download"
+                      onClick={() => downloadResearchReport(selectedAnalysis, snapshot)}
+                      aria-label={`Download research report for ${selectedAnalysis.company.code}`}
+                    >
+                      <Download size={14} aria-hidden="true" />
+                      <span>Download report</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {selectedAnalysis && activeTab === 'debate' && (
@@ -917,6 +1028,27 @@ function ForecastView({
                         ? formatSignedPercentage(factor.value, factor.precision ?? 2)
                         : formatPercentage(factor.value, factor.precision ?? 2)
                       : <>{factor.signed && factor.value > 0 ? '+' : ''}{formatFinancialNumber(factor.value, factor.precision ?? 2)}{factor.suffix}</>}
+              </strong>
+            </div>
+          ))}
+        </div>
+        <div className="subsection-heading technical-heading">
+          <h3>Technical indicators</h3>
+          <span>Derived from historical closing prices</span>
+        </div>
+        <div className="technical-indicator-grid">
+          {[
+            ['RSI 14', forecast.factors.technicalIndicators.rsi14],
+            ['SMA 20', forecast.factors.technicalIndicators.sma20],
+            ['EMA 12', forecast.factors.technicalIndicators.ema12],
+            ['EMA 26', forecast.factors.technicalIndicators.ema26],
+            ['MACD', forecast.factors.technicalIndicators.macd],
+            ['MACD signal 9', forecast.factors.technicalIndicators.macdSignal]
+          ].map(([label, value]) => (
+            <div className="factor-row" key={String(label)}>
+              <span>{label}</span>
+              <strong className="mono">
+                {typeof value === 'number' ? formatFinancialNumber(value, 2) : 'Insufficient history'}
               </strong>
             </div>
           ))}

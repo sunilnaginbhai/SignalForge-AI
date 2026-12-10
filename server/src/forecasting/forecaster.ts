@@ -5,6 +5,7 @@ import type {
   HistoricalEvaluationPoint,
   SourceDocument
 } from '../../../shared/types.js';
+import { calculateTechnicalIndicators, latestTechnicalIndicators } from '../../../shared/technicalIndicators.js';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -125,6 +126,7 @@ export function forecastCompany(
   const averageDailyRangePct = dailyRanges.length
     ? Number((dailyRanges.reduce((sum, range) => sum + range, 0) / dailyRanges.length).toFixed(2))
     : null;
+  const technicalIndicatorSeries = calculateTechnicalIndicators(prices);
 
   // Fundamental score normalized to [-1, +1]
   const ind = company.indicators;
@@ -208,7 +210,8 @@ export function forecastCompany(
       rawLogit,
       periodReturnPct,
       averageDailyVolume,
-      averageDailyRangePct
+      averageDailyRangePct,
+      technicalIndicators: latestTechnicalIndicators(technicalIndicatorSeries)
     },
     latestPrice: latest.close,
     cutoffDate,

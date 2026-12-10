@@ -48,6 +48,19 @@ export interface FinancialIndicators {
   promoterHoldingPct: number | null;
 }
 
+export interface TechnicalIndicatorSnapshot {
+  rsi14: number | null;
+  sma20: number | null;
+  ema12: number | null;
+  ema26: number | null;
+  macd: number | null;
+  macdSignal: number | null;
+}
+
+export interface TechnicalIndicatorPoint extends TechnicalIndicatorSnapshot {
+  date: string;
+}
+
 export interface HistoricalEvaluationPoint {
   windowId: string;
   asOfDate: string; // <= cutoffDate
@@ -146,6 +159,7 @@ export interface ForecastFactorBreakdown {
   averageDailyVolume: number;
   averageDailyRangePct: number | null;
   fundamentalDataAvailable: boolean;
+  technicalIndicators: TechnicalIndicatorSnapshot;
 }
 
 export interface CompanyForecast {

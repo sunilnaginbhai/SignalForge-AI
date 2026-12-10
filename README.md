@@ -85,6 +85,11 @@ loaded historical OHLCV. Daily series use 20- and 60-trading-session momentum
 windows and 252-session annualized realized volatility; weekly fixture data
 retains its weekly cadence. The comparison series is an explicitly labelled
 equal-weighted proxy of the included symbols, not NIFTY or a market-wide index.
+The technical panel derives SMA 20, EMA 12 and 26, MACD with signal 9, and RSI
+14 from eligible closing prices; values remain unavailable during indicator
+warmup periods. Candlesticks render only when complete OHLC data is present.
+The downloadable Markdown report records the selected forecast, technical
+context, research perspectives, and locally checked or rejected claims.
 The CSV does not contain financial statements, so related indicators and
 fundamental scores remain unavailable rather than being estimated. Sector
 labels are local symbol mappings, not fields provided by the CSV. Historical
@@ -174,7 +179,7 @@ npm run typecheck
 npm run build
 ```
 
-Latest verified run: **19 tests passed**, server/client TypeScript checks and
+Latest verified run: **23 tests passed**, server/client TypeScript checks and
 the production build passed. `npm audit` reported zero vulnerabilities. A
 sanitized deterministic production API smoke test loaded the local historical
 CSV (10 companies; 9 Dec 2026 cutoff), returned 30/30 locally accepted claim
@@ -187,12 +192,13 @@ tests, not an external red-team or real-market evaluation.
 
 | Evaluation | Measured result | Scope / limitation |
 | --- | --- | --- |
-| Automated tests | 19 passed | Local Vitest suite |
+| Automated tests | 23 passed | Local Vitest suite across 3 test files |
 | Citation validation | Valid quote accepted; fabricated quote, quarantined doc, unsupported number, and forged source rejected | Hand-authored test cases; no labelled external corpus |
 | Injection tests | Plain, zero-width/confusable, hidden-markup, and base64 cases quarantined | Detector is heuristic; false-positive rate is not measured |
 | Synthetic fixture backtest | Brier `0.1384`; directional accuracy `88.9%` over 9 points | Synthetic fixture only; not calibrated or official |
 | Paper portfolio | Guardrails passed for the local API smoke snapshot | Existing deterministic sizing/stress model; scenarios are limited |
 | Dashboard latency | 370 ms, one local deterministic request | Not a load test or percentile |
+| Responsive and report smoke check | No mobile heading overlap or page overflow; Markdown report downloaded and inspected | One browser session, not a visual regression suite |
 | API cost / tokens | No provider calls in the sanitized smoke run; no telemetry | Provider usage instrumentation is not implemented |
 
 `outputs/forecasts.json` and `outputs/portfolio.json` are fixture-derived,
