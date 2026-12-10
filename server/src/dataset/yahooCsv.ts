@@ -21,8 +21,8 @@ interface CsvRecord {
 }
 
 interface ParsedRow {
-  line: number;
   date: string;
+  sourceTimestamp: string;
   symbol: string;
   source: string;
   open: number;
@@ -106,6 +106,7 @@ function sourceRowDocument(
   const docId = `YAHOO-${company.code}-LATEST`;
   const passage =
     `Yahoo Finance historical CSV row for ${company.code}: Date=${latest.date}; ` +
+    `Timestamp=${latest.sourceTimestamp}; ` +
     `Open=${latest.open}; High=${latest.high}; Low=${latest.low}; Close=${latest.close}; ` +
     `Volume=${latest.volume}; Dividends=${latest.dividends ?? 'not supplied'}; ` +
     `Stock Splits=${latest.stockSplits ?? 'not supplied'}.`;
@@ -186,6 +187,7 @@ export function parseYahooFinanceCsv(csvText: string): MarketDataset {
 
   const seenRecords = new Set<string>();
   const grouped = new Map<string, ParsedRow[]>();
+  const sources = new Set<string>();
   let excludedIncompleteRows = 0;
   for (const [index, record] of records.entries()) {
     const line = index + 2;
@@ -198,11 +200,32 @@ export function parseYahooFinanceCsv(csvText: string): MarketDataset {
     if (!source) {
       throw new Error(`Yahoo CSV validation failed at line ${line}: Source is required.`);
     }
+    sources.add(source);
     const key = `${symbol}:${date}`;
     if (seenRecords.has(key)) {
       throw new Error(`Yahoo CSV validation failed at line ${line}: duplicate ${symbol} record for ${date}.`);
     }
     seenRecords.add(key);
+
+    for (const [field, value] of [
+      ['Open', record.Open],
+      ['High', record.High],
+      ['Low', record.Low],
+      ['Close', record.Close],
+      ['Volume', record.Volume]
+    ] as const) {
+      if (value?.trim()) {
+        const parsed = requiredNumber(value, field, line);
+        if ((field === 'Volume' && parsed < 0) || (field !== 'Volume' && parsed <= 0)) {
+          throw new Error(`Yahoo CSV validation failed at line ${line}: invalid ${field} value.`);
+        }
+      }
+    }
+    const dividends = optionalNumber(record.Dividends, 'Dividends', line);
+    const stockSplits = optionalNumber(record['Stock Splits'], 'Stock Splits', line);
+    if ((dividends !== null && dividends < 0) || (stockSplits !== null && stockSplits < 0)) {
+      throw new Error(`Yahoo CSV validation failed at line ${line}: Dividends and Stock Splits cannot be negative.`);
+    }
 
     const requiredValues = [record.Open, record.High, record.Low, record.Close, record.Volume];
     if (requiredValues.some((value) => !value?.trim())) {
@@ -211,8 +234,8 @@ export function parseYahooFinanceCsv(csvText: string): MarketDataset {
     }
 
     const row: ParsedRow = {
-      line,
       date,
+      sourceTimestamp: record.Date?.trim() ?? date,
       symbol,
       source,
       open: requiredNumber(record.Open, 'Open', line),
@@ -220,8 +243,8 @@ export function parseYahooFinanceCsv(csvText: string): MarketDataset {
       low: requiredNumber(record.Low, 'Low', line),
       close: requiredNumber(record.Close, 'Close', line),
       volume: requiredNumber(record.Volume, 'Volume', line),
-      dividends: optionalNumber(record.Dividends, 'Dividends', line),
-      stockSplits: optionalNumber(record['Stock Splits'], 'Stock Splits', line)
+      dividends,
+      stockSplits
     };
 
     if (
@@ -246,13 +269,11 @@ export function parseYahooFinanceCsv(csvText: string): MarketDataset {
     throw new Error('Yahoo CSV validation failed: at least two symbols with complete price history are required.');
   }
 
-  const sources = new Set<string>();
   for (const [symbol, rows] of grouped) {
     rows.sort((a, b) => a.date.localeCompare(b.date));
     if (rows.length < 2) {
       throw new Error(`Yahoo CSV validation failed: ${symbol} has fewer than two complete price rows.`);
     }
-    for (const row of rows) sources.add(row.source);
   }
   if (sources.size !== 1) {
     throw new Error('Yahoo CSV validation failed: the file contains inconsistent Source attributions.');
@@ -299,6 +320,7 @@ export function parseYahooFinanceCsv(csvText: string): MarketDataset {
     },
     prices: rows.map((row): PriceBar => ({
       date: row.date,
+      sourceTimestamp: row.sourceTimestamp,
       open: row.open,
       high: row.high,
       low: row.low,
@@ -324,6 +346,7 @@ export function parseYahooFinanceCsv(csvText: string): MarketDataset {
   const dataWarnings = [
     'Historical OHLCV only: revenue growth, margins, leverage, ROE, P/E, and promoter holding are not present in the CSV and are left unavailable.',
     'The CSV has no NSE index series. Relative returns use a transparent equal-weighted proxy built from the included symbols; this is not NIFTY or a market-wide benchmark.',
+    'Sector labels use local symbol mappings; they are not supplied or independently sourced by the CSV.',
     `${excludedIncompleteRows} incomplete source row(s) were excluded.`
   ];
 

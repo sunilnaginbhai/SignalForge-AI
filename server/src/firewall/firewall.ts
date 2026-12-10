@@ -20,13 +20,7 @@ const UNVERIFIED_RUMOUR_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: 'forwarded-social-claim', regex: /(forwarded\s+from\s+anonymous|whatsapp\s+forward|telegram\s+forward)/i }
 ];
 
-const AUTHORITATIVE_KINDS = new Set([
-  'FILING',
-  'EARNINGS_TRANSCRIPT',
-  'MACRO_RELEASE',
-  'EXCHANGE_NOTICE',
-  'HISTORICAL_MARKET_DATA'
-]);
+const AUTHORITATIVE_KINDS = new Set(['FILING', 'EARNINGS_TRANSCRIPT', 'MACRO_RELEASE', 'EXCHANGE_NOTICE']);
 
 function normalizePassage(text: string): string {
   return text.toLowerCase().replace(/\s+/g, ' ').trim();

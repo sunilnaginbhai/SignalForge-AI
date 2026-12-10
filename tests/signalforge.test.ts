@@ -60,6 +60,7 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
     expect(dataset.cutoffDate).toBe('2026-01-07');
     expect(dataset.excludedIncompleteRows).toBe(1);
     expect(latestAaa?.date).toBe('2026-01-06');
+    expect(latestAaa?.sourceTimestamp).toBe('2026-01-06 00:00:00+05:30');
     expect(latestAaa).toMatchObject({ open: 104, high: 108, low: 102, close: 106, volume: 1200 });
     expect(aaa?.marketCapBucket).toBe('UNKNOWN');
     expect(aaa?.indicators).toEqual({
@@ -72,6 +73,7 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
     });
     expect(dataset.benchmarkLabel).toContain('not NIFTY');
     expect(dataset.documents.some((document) => document.source === 'Yahoo Finance')).toBe(true);
+    expect(dataset.documents.some((document) => document.passage.includes('Timestamp=2026-01-06 00:00:00+05:30'))).toBe(true);
     expect(dataset.documents.every((document) => document.kind === 'HISTORICAL_MARKET_DATA')).toBe(true);
   });
 
@@ -84,6 +86,12 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
       '2026-01-05 00:00:00+05:30,100,98,99,104,1000'
     );
     expect(() => parseYahooFinanceCsv(invalidOhlc)).toThrow('invalid OHLCV values');
+
+    const malformedIncomplete = HISTORICAL_CSV.replace(
+      '2026-01-07 00:00:00+05:30,,,,,1300',
+      '2026-01-07 00:00:00+05:30,,105,99,not-a-price,1300'
+    );
+    expect(() => parseYahooFinanceCsv(malformedIncomplete)).toThrow('Close must be finite');
 
     const inconsistentSource = HISTORICAL_CSV.replace('BBB.NS,Yahoo Finance', 'BBB.NS,Other provider');
     expect(() => parseYahooFinanceCsv(inconsistentSource)).toThrow('inconsistent Source attributions');

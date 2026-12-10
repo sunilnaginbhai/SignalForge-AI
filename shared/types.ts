@@ -7,6 +7,7 @@ export type EngineMode = 'deterministic-fallback' | 'llm-verified';
 
 export interface PriceBar {
   date: string; // YYYY-MM-DD in the source dataset
+  sourceTimestamp?: string;
   close: number;
   benchmarkClose: number;
   volume: number;

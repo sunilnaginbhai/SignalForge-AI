@@ -142,6 +142,6 @@ that a real organization issued the event.
 
 AI assistance was used to implement and review this MVP. The synthetic fixture
 is clearly identified, generated probabilities come from the checked in
-algorithm, and no official outcomes or financial indicators have been fabricated. A human
-should review the code, dataset mapping, and model assumptions before any
-submission or use beyond this hackathon prototype.
+algorithm, and no official outcomes or financial indicators have been
+fabricated. A human should review the code, dataset mapping, and model
+assumptions before any submission or use beyond this hackathon prototype.

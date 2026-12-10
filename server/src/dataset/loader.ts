@@ -266,7 +266,7 @@ export function loadMarketDataset(customOfficialPath?: string): MarketDataset {
     }
     return enforceCutoffAndValidate({
       ...parsed,
-      origin: 'OFFICIAL_DATASET',
+      origin: parsed.origin ?? 'OFFICIAL_DATASET',
       dataMode: parsed.dataMode ?? 'HISTORICAL'
     });
   }
