@@ -5,6 +5,22 @@ traceable evidence. Keep the interface precise and information-dense: the
 research result leads, evidence stays inspectable, and risk disclosures remain
 visible without competing with analysis.
 
+## First visit
+
+The product opens on a public-facing landing page before entering the research
+workspace. The hero pairs a direct description of the historical research
+product with a laptop-framed screenshot of the real dashboard. The primary
+action opens the existing workspace; the screenshot and page copy clearly
+distinguish historical paper research from live market data or trading.
+Capabilities explain forecasts, source checks, and risk controls without
+claiming performance, publisher authentication, or investment outcomes.
+
+Use the established navy, blue, and quiet mineral surfaces to connect the
+landing page to the terminal. Keep the hero left-aligned and editorial: product
+copy on one side, the laptop preview on the other, followed by concise
+capability descriptions and a plain-language research disclaimer. On narrow
+screens, stack the copy above the laptop preview.
+
 ## Palette and type
 
 The interface tokens live in `client/src/index.css`. Light is the default

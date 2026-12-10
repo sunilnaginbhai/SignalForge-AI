@@ -15,6 +15,7 @@ import {
   Download,
   FileSearch,
   FileUp,
+  Home,
   Menu,
   Moon,
   Search,
@@ -41,6 +42,7 @@ import { EvidenceDisclosure } from './components/EvidenceDisclosure';
 import { FinancialMetrics } from './components/FinancialMetrics';
 import { HistoricalRecordResponse } from './components/HistoricalRecordResponse';
 import { StructuredText } from './components/StructuredText';
+import LandingPage from './LandingPage';
 import {
   formatDate,
   formatFinancialNumber,
@@ -279,6 +281,16 @@ function downloadResearchReport(
 }
 
 export default function App() {
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+
+  if (!workspaceOpen) {
+    return <LandingPage onOpenWorkspace={() => setWorkspaceOpen(true)} />;
+  }
+
+  return <ResearchWorkspace onReturnHome={() => setWorkspaceOpen(false)} />;
+}
+
+function ResearchWorkspace({ onReturnHome }: { onReturnHome: () => void }) {
   const [theme, setTheme] = useState<Theme>(() =>
     window.localStorage.getItem('signalforge-theme') === 'dark' ? 'dark' : 'light'
   );
@@ -579,6 +591,15 @@ export default function App() {
             onClick={() => setSidebarCollapsed((current) => !current)}
           >
             <Menu size={17} />
+          </button>
+          <button
+            type="button"
+            className="icon-button workspace-home-button"
+            aria-label="Return to SignalForge home"
+            title="Return to SignalForge home"
+            onClick={onReturnHome}
+          >
+            <Home size={16} aria-hidden="true" />
           </button>
           <div className="breadcrumb">
             <span>Research</span><span className="breadcrumb-divider">/</span><strong>{activeSection}</strong>
