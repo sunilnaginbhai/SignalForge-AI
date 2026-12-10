@@ -93,7 +93,15 @@ export function PriceHistoryChart({ analysis }: { analysis: CompanyAnalysisBundl
         </div>
         <div className="chart-controls">
           <div className="chart-mode-controls" role="group" aria-label="Price chart type">
-            <button type="button" className={`chart-mode-button ${chartMode === 'candlestick' ? 'chart-mode-active' : ''}`} onClick={() => setChartMode('candlestick')} disabled={!hasCompleteOhlc} aria-pressed={chartMode === 'candlestick'}>
+            <button
+              type="button"
+              className={`chart-mode-button ${chartMode === 'candlestick' ? 'chart-mode-active' : ''}`}
+              onClick={() => setChartMode('candlestick')}
+              disabled={!hasCompleteOhlc}
+              aria-describedby={!hasCompleteOhlc ? 'candlestick-data-note' : undefined}
+              aria-pressed={chartMode === 'candlestick'}
+              title={!hasCompleteOhlc ? 'Load historical Open, High, and Low values to enable candles.' : undefined}
+            >
               Candles
             </button>
             <button type="button" className={`chart-mode-button ${chartMode === 'indexed' ? 'chart-mode-active' : ''}`} onClick={() => setChartMode('indexed')} aria-pressed={chartMode === 'indexed'}>
@@ -122,6 +130,11 @@ export function PriceHistoryChart({ analysis }: { analysis: CompanyAnalysisBundl
           )}
         </div>
       </div>
+      {!hasCompleteOhlc && (
+        <p className="chart-data-note" id="candlestick-data-note">
+          Candles need historical Open, High, and Low values. Load a dataset with complete OHLC data to enable this view.
+        </p>
+      )}
       {chartMode === 'candlestick' && hasCompleteOhlc ? (
         <CandlestickPriceChart
           bars={candleBars}
@@ -306,14 +319,28 @@ function CandlestickPriceChart({
               <g
                 key={bar.date}
                 tabIndex={0}
-                role="img"
+                role="button"
+                aria-pressed={index === selectedIndex}
                 aria-label={label}
                 onFocus={() => onActiveIndex(index)}
                 onMouseEnter={() => onActiveIndex(index)}
                 onClick={() => onActiveIndex(index)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onActiveIndex(index);
+                  }
+                }}
                 className={index === selectedIndex ? 'candle-selected' : undefined}
               >
                 <title>{label}</title>
+                <rect
+                  className="candle-hit-area"
+                  x={left + index * slotWidth}
+                  y={top}
+                  width={slotWidth}
+                  height={plotHeight}
+                />
                 <line
                   x1={x}
                   x2={x}

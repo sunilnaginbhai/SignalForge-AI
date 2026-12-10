@@ -1207,6 +1207,13 @@ button:disabled {
   gap: 4px;
 }
 
+.chart-data-note {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .chart-series-controls {
   display: flex;
   align-items: center;
@@ -1349,6 +1356,11 @@ button:disabled {
 .candle-falling {
   stroke: var(--negative);
   fill: var(--negative);
+}
+
+.candle-hit-area {
+  fill: transparent;
+  cursor: pointer;
 }
 
 .candlestick-frame g:focus-visible rect {
