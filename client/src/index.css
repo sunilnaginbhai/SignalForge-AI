@@ -1363,7 +1363,12 @@ button:disabled {
   cursor: pointer;
 }
 
-.candlestick-frame g:focus-visible rect {
+.candlestick-frame g:focus-visible {
+  outline: none;
+}
+
+.candlestick-frame g:focus-visible .candle-body,
+.candlestick-frame g:focus-visible .candle-wick {
   stroke: var(--primary);
   stroke-width: 2;
 }
@@ -4204,6 +4209,11 @@ body {
 }
 
 @media (max-width: 1023.98px) {
+  .origin-indicator,
+  .engine-indicator {
+    font-size: 0;
+  }
+
   .app-shell,
   .app-shell.sidebar-is-collapsed {
     display: block;
