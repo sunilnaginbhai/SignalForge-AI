@@ -165,7 +165,7 @@ export function forecastCompany(
   const macroAdjustment = computeMacroAdjustment(verifiedDocs);
   const shockAdj = computeCompanyShockAdjustment(companyDocs);
 
-  // Calibrated logit combining momentum, fundamental quality, volatility penalty, macro, and verified shock
+  // Uncalibrated heuristic logit combining momentum, supplied fundamentals, volatility, and admitted evidence.
   const momSignal = clamp(0.055 * momentum4wExcessPct + 0.035 * momentum12wExcessPct, -0.9, 0.9);
   const volPenalty = clamp((annualizedVolatilityPct - 14) * 0.028, -0.15, 0.45);
   const rawLogit = Number(

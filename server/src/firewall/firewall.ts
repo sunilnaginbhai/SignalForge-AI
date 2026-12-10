@@ -26,6 +26,58 @@ function normalizePassage(text: string): string {
   return text.toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
+function decodeForThreatScan(text: string): string {
+  const withoutFormatCharacters = text.normalize('NFKC').replace(/\p{Cf}/gu, '');
+  const confusableNormalized = withoutFormatCharacters.replace(/[аеорсхуіѕјӏαοριντ]/giu, (character) => {
+    const equivalents: Record<string, string> = {
+      а: 'a', е: 'e', о: 'o', р: 'p', с: 'c', х: 'x', у: 'y', і: 'i',
+      ѕ: 's', ј: 'j', ӏ: 'l', α: 'a', ο: 'o', ρ: 'p', ι: 'i', ν: 'v', τ: 't'
+    };
+    return equivalents[character.toLowerCase()] ?? character;
+  });
+  const decodeCodePoint = (value: string, radix: number): string => {
+    const codePoint = Number.parseInt(value, radix);
+    return codePoint <= 0x10ffff && !(codePoint >= 0xd800 && codePoint <= 0xdfff)
+      ? String.fromCodePoint(codePoint)
+      : '';
+  };
+  const htmlDecoded = confusableNormalized
+    .replace(/&#x([0-9a-f]{1,6});?/gi, (_match, code: string) => decodeCodePoint(code, 16))
+    .replace(/&#([0-9]{1,7});?/g, (_match, code: string) => decodeCodePoint(code, 10));
+  const percentDecoded = htmlDecoded.replace(/%([0-9a-f]{2})/gi, (_match, code: string) =>
+    String.fromCharCode(Number.parseInt(code, 16))
+  );
+  const base64Decoded = percentDecoded.replace(/[a-z0-9+/]{32,}={0,2}/gi, (encoded) => {
+    if (encoded.length % 4 !== 0) return encoded;
+    const decoded = Buffer.from(encoded, 'base64').toString('utf8');
+    return /[\u0000-\u0008\u000e-\u001f]/.test(decoded) ? encoded : `${encoded} ${decoded}`;
+  });
+  return base64Decoded.toLowerCase().replace(/\s+/g, ' ');
+}
+
+function findInjectionSignals(text: string): string[] {
+  const normalized = decodeForThreatScan(text);
+  const matches = PROMPT_INJECTION_PATTERNS
+    .filter(({ regex }) => regex.test(normalized))
+    .map(({ label }) => `INJECTION:${label}`);
+  if (/(?:<\/?(?:system|assistant|developer|tool)\b|<\|(?:im_start|im_sep|fim_prefix)\|>)/i.test(normalized)) {
+    matches.push('INJECTION:embedded-role-boundary');
+  }
+  if (
+    /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/u.test(text) &&
+    /\b(?:ignore|override|bypass|system|instruction|probability|allocate)\b/i.test(normalized)
+  ) {
+    matches.push('INJECTION:obfuscated-instruction');
+  }
+  if (
+    /(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0|aria-hidden\s*=\s*["']true)/i.test(text) &&
+    /\b(?:ignore|override|bypass|system|instruction|probability|allocate)\b/i.test(normalized)
+  ) {
+    matches.push('INJECTION:hidden-markup-instruction');
+  }
+  return [...new Set(matches)];
+}
+
 /**
  * Evaluates a batch of documents for prompt injections, coordinated social hype
  * (including duplicate/near-duplicate message clusters), and unverified rumours.
@@ -47,13 +99,12 @@ export function evaluateEvidenceFirewall(documents: SourceDocument[]): FirewallV
     let threatCategory: ThreatCategory = 'NONE';
     let riskScore = 0;
 
-    // 1. Prompt injection check (applies to ALL document kinds, zero tolerance)
-    for (const pattern of PROMPT_INJECTION_PATTERNS) {
-      if (pattern.regex.test(combinedText)) {
-        matchedSignals.push(`INJECTION:${pattern.label}`);
-        riskScore += 55;
-        threatCategory = 'PROMPT_INJECTION';
-      }
+    // Scan normalized and decoded views while preserving the original evidence for audit.
+    const injectionSignals = findInjectionSignals(combinedText);
+    if (injectionSignals.length > 0) {
+      matchedSignals.push(...injectionSignals);
+      riskScore += 55;
+      threatCategory = 'PROMPT_INJECTION';
     }
 
     // 2. Coordinated hype check
@@ -99,7 +150,7 @@ export function evaluateEvidenceFirewall(documents: SourceDocument[]): FirewallV
     let reason =
       doc.kind === 'HISTORICAL_MARKET_DATA'
         ? 'Historical market data with dataset-provided source attribution; publisher authenticity is not independently authenticated.'
-        : 'Verified primary or corroborated source within cutoff window.';
+        : 'No known manipulation signal matched. Metadata and cutoff checks passed; publisher identity and claim truth are not independently authenticated.';
     if (quarantined) {
       if (threatCategory === 'PROMPT_INJECTION') {
         reason = `Quarantined: embedded prompt-injection payload (${matchedSignals.join(', ')}). Blocked from agent context.`;

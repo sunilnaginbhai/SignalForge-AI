@@ -87,6 +87,9 @@ export async function buildDashboardSnapshot(dataset: MarketDataset): Promise<Da
 
   const portfolio = buildPaperPortfolio(forecasts, dataset.cutoffDate);
   const brierEvaluation = evaluateBrierScore(dataset.historicalOutcomes ?? [], dataset.cutoffDate);
+  const verifiedClaimCount = analyses.reduce((sum, analysis) => sum + analysis.debate.verifiedClaims.length, 0);
+  const rejectedClaimCount = analyses.reduce((sum, analysis) => sum + analysis.debate.rejectedClaims.length, 0);
+  const candidateClaimCount = verifiedClaimCount + rejectedClaimCount;
 
   return {
     datasetInfo: {
@@ -107,6 +110,14 @@ export async function buildDashboardSnapshot(dataset: MarketDataset): Promise<Da
     engineMode: analyses.every((analysis) => analysis.debate.mode === 'llm-verified')
       ? 'llm-verified'
       : 'deterministic-fallback',
+    citationMetrics: {
+      candidateClaimCount,
+      verifiedClaimCount,
+      rejectedClaimCount,
+      coveragePct: candidateClaimCount
+        ? Number(((verifiedClaimCount / candidateClaimCount) * 100).toFixed(1))
+        : null
+    },
     brierEvaluation,
     analyses,
     portfolio
@@ -114,10 +125,11 @@ export async function buildDashboardSnapshot(dataset: MarketDataset): Promise<Da
 }
 
 /**
- * Executes a live Market Shock Test:
+ * Evaluates a user-supplied hypothetical Market Shock scenario:
  * - Evaluates the incoming event through the Evidence Firewall
  * - Blocks quarantined events (fake rumours / prompt injections) with 0% forecast drift
- * - Admits verified shocks, re-runs forecasts/debates/portfolio, and returns Before vs After diff
+ * - Uses a matching source label only for a local scenario; it never authenticates a real event
+ * - Re-runs forecasts/debates/portfolio for admitted scenarios and returns a before/after diff
  */
 export async function runMarketShockTest(
   dataset: MarketDataset,
@@ -141,6 +153,7 @@ export async function runMarketShockTest(
 
   const beforeSnapshot = await buildDashboardSnapshot(dataset);
   const eventId = `SHOCK-${Date.now().toString(36).toUpperCase()}`;
+  const evaluatedAt = new Date().toISOString();
 
   const shockDoc: SourceDocument = {
     docId: eventId,
@@ -171,6 +184,8 @@ export async function runMarketShockTest(
   if (shockVerdict.status === 'QUARANTINED') {
     return {
       eventId,
+      evaluatedAt,
+      simulated: true,
       firewallVerdict: shockVerdict,
       admittedToAnalysis: false,
       targetCompanies:
@@ -194,6 +209,8 @@ export async function runMarketShockTest(
 
   return {
     eventId,
+    evaluatedAt,
+    simulated: true,
     firewallVerdict: shockVerdict,
     admittedToAnalysis: true,
     targetCompanies:

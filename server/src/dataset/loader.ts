@@ -33,7 +33,10 @@ export function enforceCutoffAndValidate(raw: MarketDataset): MarketDataset {
   if (!Array.isArray(raw.companies) || raw.companies.length === 0) {
     throw new Error('Dataset validation failed: companies array is empty.');
   }
-  if (typeof raw.datasetName !== 'string' || !raw.datasetName.trim()) {
+  if (raw.companies.length > 500) {
+    throw new Error('Dataset validation failed: dataset exceeds the 500-company limit.');
+  }
+  if (typeof raw.datasetName !== 'string' || !raw.datasetName.trim() || raw.datasetName.length > 200) {
     throw new Error('Dataset validation failed: datasetName is required.');
   }
   if (
@@ -52,13 +55,17 @@ export function enforceCutoffAndValidate(raw: MarketDataset): MarketDataset {
   ) {
     throw new Error('Dataset validation failed: excludedIncompleteRows must be a non-negative integer.');
   }
-  if (raw.dataWarnings !== undefined && !Array.isArray(raw.dataWarnings)) {
+  if (
+    raw.dataWarnings !== undefined &&
+    (!Array.isArray(raw.dataWarnings) ||
+      !raw.dataWarnings.every((warning) => typeof warning === 'string' && warning.length <= 1_000))
+  ) {
     throw new Error('Dataset validation failed: dataWarnings must be an array.');
   }
-  if (!Number.isInteger(raw.horizonWeeks) || raw.horizonWeeks < 1) {
-    throw new Error('Dataset validation failed: horizonWeeks must be a positive integer.');
+  if (!Number.isInteger(raw.horizonWeeks) || raw.horizonWeeks < 1 || raw.horizonWeeks > 260) {
+    throw new Error('Dataset validation failed: horizonWeeks must be an integer from 1 to 260.');
   }
-  if (typeof raw.sealedAfterCutoffNotice !== 'string') {
+  if (typeof raw.sealedAfterCutoffNotice !== 'string' || raw.sealedAfterCutoffNotice.length > 2_000) {
     throw new Error('Dataset validation failed: sealedAfterCutoffNotice is required.');
   }
 
@@ -67,11 +74,14 @@ export function enforceCutoffAndValidate(raw: MarketDataset): MarketDataset {
     if (!company || typeof company.code !== 'string' || !company.code.trim()) {
       throw new Error('Dataset validation failed: every company requires a code.');
     }
+    if (!/^[A-Za-z0-9._-]{1,32}$/.test(company.code)) {
+      throw new Error(`Dataset validation failed: ${company.code} contains unsupported characters or is too long.`);
+    }
     if (companyCodes.has(company.code)) {
       throw new Error(`Dataset validation failed: duplicate company code ${company.code}.`);
     }
     companyCodes.add(company.code);
-    if (typeof company.sector !== 'string' || !company.sector.trim()) {
+    if (typeof company.sector !== 'string' || !company.sector.trim() || company.sector.length > 100) {
       throw new Error(`Dataset validation failed: ${company.code} requires a sector.`);
     }
     if (!company.indicators || typeof company.indicators !== 'object') {
@@ -95,6 +105,9 @@ export function enforceCutoffAndValidate(raw: MarketDataset): MarketDataset {
     if (!Array.isArray(company.prices)) {
       throw new Error(`Dataset validation failed: ${company.code}.prices must be an array.`);
     }
+    if (company.prices.length > 10_000) {
+      throw new Error(`Dataset validation failed: ${company.code} exceeds 10,000 price bars.`);
+    }
   }
 
   if (
@@ -102,6 +115,9 @@ export function enforceCutoffAndValidate(raw: MarketDataset): MarketDataset {
     (raw.historicalOutcomes !== undefined && !Array.isArray(raw.historicalOutcomes))
   ) {
     throw new Error('Dataset validation failed: documents and historicalOutcomes must be arrays.');
+  }
+  if (raw.documents.length > 10_000 || (raw.historicalOutcomes?.length ?? 0) > 100_000) {
+    throw new Error('Dataset validation failed: dataset exceeds supported company, document, or outcome limits.');
   }
 
   let stripped = 0;
@@ -123,6 +139,14 @@ export function enforceCutoffAndValidate(raw: MarketDataset): MarketDataset {
           ['close', 'benchmarkClose', 'volume'],
           `${c.code}.prices[${p.date}]`
         );
+        if (
+          p.sourceTimestamp !== undefined &&
+          (typeof p.sourceTimestamp !== 'string' ||
+            !/^(\d{4}-\d{2}-\d{2})(?:[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(p.sourceTimestamp) ||
+            !isValidDate(p.sourceTimestamp.slice(0, 10)))
+        ) {
+          throw new Error(`Dataset validation failed: ${c.code}.prices[${p.date}].sourceTimestamp is invalid.`);
+        }
         for (const field of ['open', 'high', 'low', 'dividends', 'stockSplits'] as const) {
           const value = p[field];
           if (value !== undefined && value !== null && (typeof value !== 'number' || !Number.isFinite(value))) {
@@ -183,6 +207,15 @@ export function enforceCutoffAndValidate(raw: MarketDataset): MarketDataset {
         !d.title.trim() ||
         !d.source.trim() ||
         !d.passage.trim() ||
+        d.docId.length > 256 ||
+        d.title.length > 500 ||
+        d.source.length > 200 ||
+        d.passage.length > 20_000 ||
+        !['FILING', 'EARNINGS_TRANSCRIPT', 'MACRO_RELEASE', 'EXCHANGE_NOTICE', 'NEWS_RSS', 'SOCIAL_POST', 'HISTORICAL_MARKET_DATA'].includes(d.kind) ||
+        (d.corroboratedBy !== undefined &&
+          (!Array.isArray(d.corroboratedBy) ||
+            !d.corroboratedBy.every((source) => typeof source === 'string' && source.length <= 200))) ||
+        (d.authorHandle !== undefined && (typeof d.authorHandle !== 'string' || d.authorHandle.length > 200)) ||
         !isValidDate(d.publishedAt)
       ) {
         throw new Error(`Dataset validation failed: document ${d.docId} has invalid metadata.`);

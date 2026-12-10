@@ -13,14 +13,14 @@ theme; the top-bar control switches to the persisted dark theme.
 | Role | Light | Dark |
 | --- | --- | --- |
 | Background | `#F8FAFC` | `#0F172A` |
-| Sidebar | `#FFFFFF` | `#0F172A` |
+| Navigation | `#0F172A` | `#0F172A` |
 | Surface | `#FFFFFF` | `#1E293B` |
 | Border | `#E2E8F0` | `#334155` |
 | Primary text | `#0F172A` | `#F8FAFC` |
-| Secondary text | `#64748B` | `#94A3B8` |
-| Primary | `#2563EB` | `#2563EB` |
-| Primary hover / navy | `#1D4ED8` / `#1E3A8A` | `#1D4ED8` / `#1E3A8A` |
-| Positive / negative / warning | `#16A34A` / `#DC2626` / `#D97706` | Same semantics, contrast-adjusted text |
+| Secondary text | `#475569` | `#94A3B8` |
+| Primary | `#1D4ED8` | `#1D4ED8` |
+| Navigation / navy | `#0F172A` | `#0F172A` |
+| Positive / negative / warning | `#15803D` / `#B91C1C` / `#B45309` | Contrast-adjusted text |
 
 Use Inter for interface text and IBM Plex Mono for financial figures, dates,
 security codes, and document identifiers. Use 24–28px page headings, 18–20px
@@ -30,12 +30,13 @@ inside expandable evidence details. Use color only to communicate direction,
 severity, or verification state. The brand is blue;
 green and red are reserved for meaningful market or audit states. Surfaces use
 solid fills, subtle borders, and restrained radii without decorative gradients
-or glow effects.
+or glow effects. The dark navigation rail is the single high-contrast anchor;
+the research canvas remains light and quiet.
 
 ## Layout
 
 ```text
-┌ 220px collapsible navigation ┬──── 56px top bar ─────────────────────────┐
+┌ 220px ink navigation         ┬──── 56px top bar ─────────────────────────┐
 │ Research sections           ├─ safety notice and compact metrics ───────┤
 │                             ├─ searchable, sortable universe ┬──────────┤
 │                             │ selected research workspace     │ evidence │
@@ -57,7 +58,7 @@ workspace and the navigation becomes a labeled icon rail.
   portfolio constraints in readable tables or direct quantitative visuals.
 - Use interactive, animated charts for indexed price history, paper allocation,
   and sector exposures, with hover details and reduced-motion support.
-- Preserve dataset origin, deterministic engine status, cutoff enforcement,
+- Preserve dataset origin, actual engine status, cutoff enforcement,
   post-cutoff row counts, and paper-research disclosures in the interface.
 - Never infer missing sources, outcomes, accuracy metrics, or financial data.
 - Treat source matching as a local check, not independent publisher

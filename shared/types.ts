@@ -228,6 +228,12 @@ export interface DashboardSnapshot {
     sealedAfterCutoffNotice: string;
   };
   engineMode: EngineMode;
+  citationMetrics: {
+    candidateClaimCount: number;
+    verifiedClaimCount: number;
+    rejectedClaimCount: number;
+    coveragePct: number | null;
+  };
   brierEvaluation: BrierEvaluationSummary;
   analyses: CompanyAnalysisBundle[];
   portfolio: PaperPortfolio;
@@ -244,6 +250,8 @@ export interface MarketShockInput {
 
 export interface MarketShockResult {
   eventId: string;
+  evaluatedAt: string;
+  simulated: true;
   firewallVerdict: FirewallVerdict;
   admittedToAnalysis: boolean;
   targetCompanies: string[];

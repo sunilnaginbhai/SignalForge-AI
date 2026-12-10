@@ -38,12 +38,14 @@ import type { AllocationDatum } from './Charts';
 import { ALLOCATION_COLORS } from './chartTokens';
 import { EvidenceDisclosure } from './components/EvidenceDisclosure';
 import { FinancialMetrics } from './components/FinancialMetrics';
+import { HistoricalRecordResponse } from './components/HistoricalRecordResponse';
 import { StructuredText } from './components/StructuredText';
 import {
   formatDate,
   formatFinancialNumber,
   formatPercentage,
   formatProbability,
+  formatSourceTimestamp,
   formatSignedPercentage,
   humanizeIdentifier
 } from './format';
@@ -80,7 +82,7 @@ const SHOCK_PRESETS: Array<{
   passage: string;
 }> = [
   {
-    label: 'Registered rate hike',
+    label: 'Simulated rate hike',
     companyCode: 'MARKET_WIDE',
     kind: 'MACRO_RELEASE',
     source: 'Official Central Bank Bulletin',
@@ -121,6 +123,30 @@ function statusClass(status: FirewallVerdict['status']): string {
   if (status === 'VERIFIED') return 'status-verified';
   if (status === 'SOURCE_MATCHED') return 'status-matched';
   return 'status-quarantined';
+}
+
+function statusText(status: FirewallVerdict['status']): string {
+  if (status === 'VERIFIED') return 'Local checks passed';
+  if (status === 'SOURCE_MATCHED') return 'Source label matched';
+  return 'Quarantined';
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isMarketShockResult(value: unknown): value is MarketShockResult {
+  return (
+    isRecord(value) &&
+    typeof value.eventId === 'string' &&
+    typeof value.evaluatedAt === 'string' &&
+    value.simulated === true &&
+    typeof value.admittedToAnalysis === 'boolean' &&
+    Array.isArray(value.beforeForecasts) &&
+    Array.isArray(value.afterForecasts) &&
+    Array.isArray(value.targetCompanies) &&
+    typeof value.explanation === 'string'
+  );
 }
 
 function HistoricalPriceChange({ analysis }: { analysis: CompanyAnalysisBundle }) {
@@ -285,15 +311,17 @@ export default function App() {
   }, [snapshot]);
 
   const selectedDocument = allDocuments.find((document) => document.docId === inspectorDocumentId);
-  const { datasetInfo, brierEvaluation, portfolio } = snapshot ?? {
+  const { datasetInfo, brierEvaluation, portfolio, citationMetrics } = snapshot ?? {
     datasetInfo: null,
     brierEvaluation: null,
-    portfolio: null
+    portfolio: null,
+    citationMetrics: null
   };
 
   async function triggerShock(event?: React.FormEvent) {
     event?.preventDefault();
     setShockRunning(true);
+    setShockResult(null);
     setError(null);
     try {
       const response = await fetch('/api/shock', {
@@ -307,8 +335,17 @@ export default function App() {
           passage: shockPassage
         })
       });
-      if (!response.ok) throw new Error(`Shock API error: HTTP ${response.status}`);
-      setShockResult((await response.json()) as MarketShockResult);
+      const data: unknown = await response.json();
+      if (!response.ok) {
+        const message = isRecord(data) && typeof data.error === 'string'
+          ? data.error
+          : `Shock API error: HTTP ${response.status}`;
+        throw new Error(message);
+      }
+      if (!isMarketShockResult(data)) {
+        throw new Error('Shock API returned an invalid response.');
+      }
+      setShockResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Shock test failed');
     } finally {
@@ -317,11 +354,22 @@ export default function App() {
   }
 
   function applyPreset(preset: (typeof SHOCK_PRESETS)[number]) {
-    setShockCompany(preset.companyCode);
+    const targetExists = preset.companyCode === 'MARKET_WIDE' ||
+      snapshot?.analyses.some((analysis) => analysis.company.code === preset.companyCode);
+    const companyCode = targetExists
+      ? preset.companyCode
+      : snapshot?.analyses[0]?.company.code ?? 'MARKET_WIDE';
+    const title = preset.companyCode === companyCode
+      ? preset.title
+      : preset.title.replaceAll(preset.companyCode, companyCode);
+    const passage = preset.companyCode === companyCode
+      ? preset.passage
+      : preset.passage.replaceAll(preset.companyCode, companyCode);
+    setShockCompany(companyCode);
     setShockKind(preset.kind);
     setShockSource(preset.source);
-    setShockTitle(preset.title);
-    setShockPassage(preset.passage);
+    setShockTitle(title);
+    setShockPassage(passage);
   }
 
   function chooseSort(key: WatchSortKey) {
@@ -341,7 +389,7 @@ export default function App() {
     );
   }
 
-  if (!snapshot || !datasetInfo || !brierEvaluation || !portfolio) {
+  if (!snapshot || !datasetInfo || !brierEvaluation || !portfolio || !citationMetrics) {
     return (
       <main className="startup-state startup-error">
         <div className="error-panel" role="alert">
@@ -443,7 +491,7 @@ export default function App() {
               {datasetLabel}
             </span>
             <span className="topbar-cutoff">Cutoff <strong>{formatDate(datasetInfo.cutoffDate)}</strong></span>
-            <span className="engine-indicator"><span className="status-dot dot-positive" />Deterministic engine</span>
+            <span className="engine-indicator"><span className="status-dot dot-positive" />{humanizeIdentifier(snapshot.engineMode)}</span>
             <button
               type="button"
               className="icon-button theme-toggle"
@@ -502,8 +550,9 @@ export default function App() {
 
         <section className="metric-strip" aria-label="Dataset overview">
           <div className="metric-item"><span>Universe</span><strong>{formatFinancialNumber(datasetInfo.companyCount, 0)}</strong><small>securities</small></div>
-          <div className="metric-item"><span>Verified evidence</span><strong>{formatFinancialNumber(uniqueVerifiedCount, 0)}</strong><small>documents</small></div>
+          <div className="metric-item"><span>Passed local checks</span><strong>{formatFinancialNumber(uniqueVerifiedCount, 0)}</strong><small>documents</small></div>
           <div className="metric-item"><span>Quarantined</span><strong className={uniqueQuarantinedCount ? 'tone-negative' : ''}>{formatFinancialNumber(uniqueQuarantinedCount, 0)}</strong><small>withheld</small></div>
+          <div className="metric-item"><span>Citation coverage</span><strong>{citationMetrics.coveragePct === null ? 'Not measured' : formatPercentage(citationMetrics.coveragePct, 1)}</strong><small>{citationMetrics.verifiedClaimCount} passed / {citationMetrics.candidateClaimCount} checked claims</small></div>
           <div className="metric-item"><span>Backtest score</span><strong>{brierEvaluation.brierScore !== null ? formatFinancialNumber(brierEvaluation.brierScore, 4) : 'Not scored'}</strong><small>{brierEvaluation.sampleCount > 0 ? `${formatFinancialNumber(brierEvaluation.sampleCount, 0)} outcomes` : 'No outcomes'}</small></div>
           <div className="metric-item"><span>Paper book</span><strong className={portfolio.withinAllGuardrails ? 'tone-positive' : 'tone-warning'}>{portfolio.withinAllGuardrails ? 'Within limits' : 'Review limits'}</strong><small>{formatPercentage(100 - portfolio.cashReservePct, 1)} allocated</small></div>
         </section>
@@ -668,12 +717,12 @@ function AgentResearch({
         <div className="judge-topline">
           <div className="section-label"><ScaleIcon /> Judge synthesis</div>
           <span className={`direction-text ${directionClass(forecast.direction)}`}>
-            {forecast.direction} · {forecast.confidenceLabel.toLowerCase()} confidence
+            {forecast.direction} · {forecast.confidenceLabel.toLowerCase()} signal strength
           </span>
         </div>
         <div className="judge-outcome">
           <strong>{pct(forecast.probabilityOutperform)}</strong>
-          <span>Probability to outperform {forecast.benchmarkLabel} over {forecast.horizonWeeks} weeks</span>
+          <span>Model-estimated probability to outperform {forecast.benchmarkLabel} over {forecast.horizonWeeks} weeks</span>
         </div>
         <FinancialMetrics
           className="judge-metrics"
@@ -719,25 +768,45 @@ function AgentResearch({
             label: 'Risk review',
             summary: debate.riskSummary,
             icon: ShieldAlert,
-            insight: `${formatPercentage(forecast.factors.annualizedVolatilityPct, 1)} annualized volatility · ${forecast.confidenceLabel.toLowerCase()} confidence`
+            insight: `${formatPercentage(forecast.factors.annualizedVolatilityPct, 1)} annualized volatility · ${forecast.confidenceLabel.toLowerCase()} signal strength`
           }
         ].map((agent) => {
           const Icon = agent.icon;
           const claims = debate.verifiedClaims.filter((claim) => claim.agent === agent.id);
           const rejected = debate.rejectedClaims.filter((claim) => claim.agent === agent.id);
+          const historicalRecordClaim = agent.id === 'BULL'
+            ? claims.find((claim) => /(?:^|[; ])Date=/.test(claim.citation.quote))
+            : undefined;
+          const historicalRecordDocument = historicalRecordClaim
+            ? analysis.verifiedDocuments.find((document) =>
+                document.docId === historicalRecordClaim.citation.docId &&
+                document.kind === 'HISTORICAL_MARKET_DATA'
+              )
+            : undefined;
+          const historicalRecordPrice = historicalRecordDocument
+            ? company.prices.find((price) => price.date === historicalRecordDocument.publishedAt)
+            : undefined;
           return (
             <details className="agent-row" key={agent.id}>
               <summary>
                 <Icon size={15} aria-hidden="true" />
                 <strong>{agent.label}</strong>
                 <span className="agent-summary">{agent.insight}</span>
-                <span className="evidence-count">{claims.length} verified · {rejected.length} rejected</span>
+                <span className="evidence-count">{claims.length} checked · {rejected.length} rejected</span>
                 <ChevronDown size={14} className="details-chevron" aria-hidden="true" />
               </summary>
               <div className="agent-evidence">
                 <details className="research-narrative">
-                  <summary>Full agent response</summary>
-                  <StructuredText text={agent.summary} />
+                  <summary>Agent response</summary>
+                  {historicalRecordDocument && historicalRecordPrice
+                    ? (
+                      <HistoricalRecordResponse
+                        price={historicalRecordPrice}
+                        sourceDocument={historicalRecordDocument}
+                        originalText={agent.summary}
+                      />
+                    )
+                    : <StructuredText text={agent.summary} />}
                 </details>
                 {claims.map((claim) => (
                   <EvidenceDisclosure
@@ -814,9 +883,9 @@ function ForecastView({
     <div className="analysis-content">
       <section className="forecast-summary">
         <div className="forecast-score">
-          <span className="section-label">Probability of outperforming {forecast.benchmarkLabel}</span>
+          <span className="section-label">Model-estimated probability · not calibrated</span>
           <strong>{pct(forecast.probabilityOutperform)}</strong>
-          <span className={`direction-text ${directionClass(forecast.direction)}`}>{forecast.direction} · {forecast.confidenceLabel.toLowerCase()} confidence</span>
+          <span className={`direction-text ${directionClass(forecast.direction)}`}>{forecast.direction} · {forecast.confidenceLabel.toLowerCase()} signal strength</span>
         </div>
         <div className="forecast-visual">
           <div className="scale-labels"><span>0%</span><span>50%</span><span>100%</span></div>
@@ -824,7 +893,7 @@ function ForecastView({
             <span className="probability-midpoint" />
             <span className="probability-value" style={{ left: `${forecast.probabilityOutperform * 100}%` }} />
           </div>
-          <div className="forecast-visual-caption">Historical-data estimate · {forecast.horizonWeeks} week horizon</div>
+          <div className="forecast-visual-caption">Historical-data model estimate · {forecast.horizonWeeks} week horizon</div>
         </div>
       </section>
 
@@ -902,7 +971,7 @@ function FirewallView({
 }) {
   const filters: Array<{ id: FirewallFilter; label: string }> = [
     { id: 'ALL', label: 'All documents' },
-    { id: 'VERIFIED', label: 'Verified' },
+    { id: 'VERIFIED', label: 'Passed local checks' },
     { id: 'SOURCE_MATCHED', label: 'Source matched' },
     { id: 'QUARANTINED', label: 'Quarantined' }
   ];
@@ -932,7 +1001,7 @@ function FirewallView({
                   <td><button type="button" className="audit-doc-button" onClick={() => onSelectDocument(document.docId)}><strong>{document.title}</strong><span>{document.companyCode} · {humanizeIdentifier(document.kind)}</span></button></td>
                   <td>{document.source}</td>
                   <td>{formatDate(document.publishedAt)}</td>
-                  <td><span className={`status-label ${statusClass(document.status)}`}>{humanizeIdentifier(document.status)}</span></td>
+                  <td><span className={`status-label ${statusClass(document.status)}`}>{statusText(document.status)}</span></td>
                   <td className={`numeric mono ${document.riskScore >= 60 ? 'tone-negative' : document.riskScore >= 30 ? 'tone-warning' : ''}`}>{formatFinancialNumber(document.riskScore, 0)}</td>
                 </tr>
               ))}
@@ -984,7 +1053,7 @@ function ShockView({
 }) {
   return (
     <div className="analysis-content">
-      <div className="shock-intro"><div><h3>Scenario configuration</h3><p>Assess source admission and portfolio impact. A source label match is not external authentication.</p></div><Zap size={17} aria-hidden="true" /></div>
+      <div className="shock-intro"><div><h3>Scenario configuration</h3><p>All inputs are hypothetical. A source label match is not external authentication.</p></div><Zap size={17} aria-hidden="true" /></div>
       <div className="scenario-presets" aria-label="Scenario presets">
         {SHOCK_PRESETS.map((preset) => (
           <button type="button" key={preset.label} onClick={() => onPreset(preset)}>
@@ -1015,7 +1084,7 @@ function ShockView({
         </label>
         <div className="scenario-submit">
           <button type="submit" className="button button-primary" disabled={running}>
-            {running ? <><Activity size={14} className="loading-icon" /> Evaluating scenario</> : 'Validate source and run comparison'}
+            {running ? <><Activity size={14} className="loading-icon" /> Evaluating scenario</> : 'Run simulated comparison'}
           </button>
         </div>
       </form>
@@ -1024,8 +1093,9 @@ function ShockView({
         <section className="shock-results">
           <div className={`shock-verdict ${result.admittedToAnalysis ? 'verdict-admitted' : 'verdict-rejected'}`}>
             <div>
-              <span className="section-label">{result.admittedToAnalysis ? 'Admitted to analysis' : 'Rejected by firewall'}</span>
-              <p>{humanizeIdentifier(result.firewallVerdict.status)} · {humanizeIdentifier(result.firewallVerdict.threatCategory)}</p>
+              <span className="section-label">{result.admittedToAnalysis ? 'Admitted to simulated scenario' : 'Quarantined from scenario'}</span>
+              <p>Simulated · {statusText(result.firewallVerdict.status)} · {humanizeIdentifier(result.firewallVerdict.threatCategory)}</p>
+              <p>Evaluated <time dateTime={result.evaluatedAt}>{formatSourceTimestamp(result.evaluatedAt)}</time> · no live event authentication</p>
               <details className="research-narrative">
                 <summary>Decision details</summary>
                 <StructuredText text={result.explanation} />
@@ -1060,7 +1130,7 @@ function ShockView({
               </tbody>
             </table>
           </div>
-          <p className="backtest-note">Before/after values are model outputs. This comparison introduces no external market data.</p>
+          <p className="backtest-note">All shock inputs are hypothetical simulations, even when a source label matches. This comparison introduces no external market data and cannot authenticate a real event.</p>
         </section>
       )}
     </div>
@@ -1201,7 +1271,7 @@ function Inspector({
       ) : (
         <>
           <div className="inspector-section">
-            <div className="inspector-section-title"><h3>Verified evidence</h3><span>{citedDocuments.length}</span></div>
+            <div className="inspector-section-title"><h3>Cited source documents</h3><span>{citedDocuments.length}</span></div>
             {analysis && citedDocuments.length > 0 ? (
               <div className="inspector-document-list">
                 {citedDocuments.map((document) => (
@@ -1251,7 +1321,7 @@ function Inspector({
           </div>
         </>
       )}
-      <div className="inspector-footnote"><ShieldCheck size={13} /> Sources are checked against provenance and cutoff rules.</div>
+      <div className="inspector-footnote"><ShieldCheck size={13} /> Quote, source label, document ID, and cutoff are checked; publisher authenticity is not.</div>
     </div>
   );
 }
@@ -1259,7 +1329,7 @@ function Inspector({
 function DocumentInspector({ document }: { document: FirewallVerdict }) {
   return (
     <div className="document-inspector">
-      <span className={`status-label ${statusClass(document.status)}`}>{humanizeIdentifier(document.status)}</span>
+      <span className={`status-label ${statusClass(document.status)}`}>{statusText(document.status)}</span>
       <h3>{document.title}</h3>
       <dl className="inspector-facts">
         <div><dt>Security</dt><dd>{document.companyCode}</dd></div>

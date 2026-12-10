@@ -123,11 +123,12 @@ npm start</code></pre>
             <thead><tr><th>Name</th><th>Value</th><th>Note</th></tr></thead>
             <tbody>
               <tr><td><code>LLM_PROVIDER</code></td><td><code>deterministic</code></td><td>Recommended; works without API credentials</td></tr>
+              <tr><td><code>TRUST_PROXY_HOPS</code></td><td><code>0</code> locally; set the verified proxy-hop count in deployment</td><td>Forwarded client IPs are trusted only when this is explicitly configured</td></tr>
               <tr><td><code>NODE_VERSION</code></td><td><code>20</code> or newer</td><td>Optional if Render already selects a supported version</td></tr>
               <tr><td><code>OFFICIAL_DATASET_PATH</code></td><td>Path to dataset JSON</td><td>Optional; only set when the file is available on the service</td></tr>
             </tbody>
           </table>
-          <p>Render sets <code>PORT</code> automatically. Do not enter a fixed port. No AI key is required for deterministic mode.</p>
+          <p>Render sets <code>PORT</code> automatically. Do not enter a fixed port. No AI key is required for deterministic mode. Verify the trusted proxy-hop count for the service before setting <code>TRUST_PROXY_HOPS</code>; do not trust arbitrary forwarded headers.</p>
         </section>
 
         <section id="verify">

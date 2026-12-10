@@ -11,6 +11,7 @@
     "build": "npm run build:server && npm run build:client",
     "build:server": "tsc -p tsconfig.server.json",
     "build:client": "vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
     "start": "node dist/server/src/index.js",
     "test": "vitest run --config ./vitest.config.ts",
     "export:outputs": "tsx server/src/scripts/exportOutputs.ts"

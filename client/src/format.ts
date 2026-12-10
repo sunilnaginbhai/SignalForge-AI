@@ -65,6 +65,40 @@ export function formatChartDate(value: string): string {
   return chartDateFormatter.format(parseDisplayDate(value));
 }
 
+export function formatSourceTimestamp(value: string): string {
+  const timestamp = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})?)?$/.exec(value);
+  if (!timestamp) {
+    throw new RangeError(`Cannot format invalid source timestamp: ${value}`);
+  }
+
+  const date = formatDate(timestamp[1]);
+  if (!timestamp[2]) return `${date}, time not supplied`;
+
+  const hours = Number(timestamp[2]);
+  const minutes = Number(timestamp[3]);
+  const seconds = Number(timestamp[4] ?? '0');
+  const offset = timestamp[5] && timestamp[5] !== 'Z'
+    ? /^([+-])(\d{2}):(\d{2})$/.exec(timestamp[5])
+    : undefined;
+  if (
+    hours > 23 ||
+    minutes > 59 ||
+    seconds > 59 ||
+    (offset && (Number(offset[2]) > 23 || Number(offset[3]) > 59))
+  ) {
+    throw new RangeError(`Cannot format invalid source timestamp: ${value}`);
+  }
+
+  const hour12 = hours % 12 || 12;
+  const meridiem = hours < 12 ? 'AM' : 'PM';
+  const zone = timestamp[5] === 'Z'
+    ? 'UTC'
+    : offset
+      ? `UTC${timestamp[5]}`
+      : 'source timezone unspecified';
+  return `${date}, ${hour12}:${timestamp[3]} ${meridiem} ${zone}`;
+}
+
 export function humanizeIdentifier(value: string): string {
   return value
     .replace(/[_-]+/g, ' ')
