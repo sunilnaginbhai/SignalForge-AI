@@ -40,7 +40,6 @@ export default function LandingPage({ onOpenWorkspace }: LandingPageProps) {
           <span className="landing-brand-mark"><Activity size={19} aria-hidden="true" /></span>
           <span className="landing-brand-name">
             <strong>SignalForge</strong>
-            <small>Financial research</small>
           </span>
         </a>
         <nav className="landing-nav" aria-label="Main navigation">
@@ -76,8 +75,7 @@ export default function LandingPage({ onOpenWorkspace }: LandingPageProps) {
           <div className="landing-product">
             <div className="landing-product-caption">
               <span className="landing-live-dot" />
-              <span>SignalForge research workspace</span>
-              <span className="landing-caption-mode">Historical data</span>
+              <span>Historical market research workspace</span>
             </div>
             <div className="laptop">
               <div className="laptop-screen">
@@ -91,7 +89,6 @@ export default function LandingPage({ onOpenWorkspace }: LandingPageProps) {
               </div>
               <div className="laptop-base"><span /></div>
             </div>
-            <p className="landing-image-note">The research terminal, open and ready to explore.</p>
           </div>
         </section>
 
@@ -140,7 +137,7 @@ export default function LandingPage({ onOpenWorkspace }: LandingPageProps) {
           <span className="landing-brand-mark"><Activity size={17} aria-hidden="true" /></span>
           <span className="landing-brand-name"><strong>SignalForge</strong></span>
         </a>
-        <p>Historical research only · Not investment advice · No live order execution</p>
+        <p>Historical research only; not investment advice or live trading.</p>
       </footer>
     </div>
   );

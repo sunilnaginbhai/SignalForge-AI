@@ -281,7 +281,7 @@ function downloadResearchReport(
 }
 
 export default function App() {
-  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [workspaceOpen, setWorkspaceOpen] = useState(true);
 
   if (!workspaceOpen) {
     return <LandingPage onOpenWorkspace={() => setWorkspaceOpen(true)} />;
