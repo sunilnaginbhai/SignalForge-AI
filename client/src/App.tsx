@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -67,6 +67,26 @@ type TabKey = 'debate' | 'forecast' | 'firewall' | 'shock' | 'portfolio';
 type WatchSortKey = 'code' | 'sector' | 'probability' | 'volatility' | 'direction';
 type FirewallFilter = 'ALL' | 'VERIFIED' | 'SOURCE_MATCHED' | 'QUARANTINED';
 type Theme = 'light' | 'dark';
+
+const SIDEBAR_DEFAULT_WIDTH = 260;
+const SIDEBAR_MIN_WIDTH = 200;
+const SIDEBAR_MAX_WIDTH = 420;
+const SIDEBAR_STORAGE_KEY = 'signalforge-sidebar-width';
+
+function getSidebarMaxWidth() {
+  return Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, window.innerWidth - 600));
+}
+
+function clampSidebarWidth(width: number) {
+  return Math.round(Math.max(SIDEBAR_MIN_WIDTH, Math.min(getSidebarMaxWidth(), width)));
+}
+
+function readSidebarWidth() {
+  const savedWidth = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+  if (savedWidth === null) return SIDEBAR_DEFAULT_WIDTH;
+  const parsedWidth = Number(savedWidth);
+  return Number.isFinite(parsedWidth) ? clampSidebarWidth(parsedWidth) : SIDEBAR_DEFAULT_WIDTH;
+}
 
 const NAV_ITEMS: Array<{ id: TabKey; label: string; icon: typeof Activity }> = [
   { id: 'debate', label: 'Agent research', icon: Activity },
@@ -300,6 +320,16 @@ function ResearchWorkspace({ onReturnHome }: { onReturnHome: () => void }) {
   const [selectedCode, setSelectedCode] = useState('');
   const [activeTab, setActiveTab] = useState<TabKey>('debate');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(readSidebarWidth);
+  const [sidebarResizing, setSidebarResizing] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [isMobileLayout, setIsMobileLayout] = useState(() =>
+    window.matchMedia('(max-width: 1023.98px)').matches
+  );
+  const touchStartX = useRef<number | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
+  const mobileNavWasOpen = useRef(false);
   const [watchSearch, setWatchSearch] = useState('');
   const [sortKey, setSortKey] = useState<WatchSortKey>('code');
   const [sortAscending, setSortAscending] = useState(true);
@@ -366,6 +396,62 @@ function ResearchWorkspace({ onReturnHome }: { onReturnHome: () => void }) {
   useEffect(() => {
     void loadDashboard();
   }, []);
+
+  useEffect(() => {
+    const updateViewport = () => {
+      const mobileLayout = window.matchMedia('(max-width: 1023.98px)').matches;
+      setIsMobileLayout(mobileLayout);
+      setSidebarWidth((current) => clampSidebarWidth(current));
+      if (mobileLayout) setMobileNavOpen(false);
+    };
+    window.addEventListener('resize', updateViewport);
+    return () => window.removeEventListener('resize', updateViewport);
+  }, []);
+
+  useEffect(() => {
+    if (!sidebarResizing) {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(sidebarWidth));
+    }
+  }, [sidebarResizing, sidebarWidth]);
+
+  useEffect(() => {
+    if (!isMobileLayout) {
+      mobileNavWasOpen.current = false;
+      return;
+    }
+    if (!mobileNavOpen) {
+      if (mobileNavWasOpen.current) mobileToggleRef.current?.focus();
+      mobileNavWasOpen.current = false;
+      return;
+    }
+    mobileNavWasOpen.current = true;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileNavOpen(false);
+      if (event.key === 'Tab') {
+        const focusable = sidebarRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
+        );
+        if (!focusable?.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    sidebarRef.current?.querySelector<HTMLElement>('.nav-item')?.focus();
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [mobileNavOpen, isMobileLayout]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -490,6 +576,48 @@ function ResearchWorkspace({ onReturnHome }: { onReturnHome: () => void }) {
     }
   }
 
+  function resizeSidebar(clientX: number) {
+    setSidebarCollapsed(false);
+    setSidebarWidth(clampSidebarWidth(clientX));
+  }
+
+  function handleResizePointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (isMobileLayout) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setSidebarResizing(true);
+    resizeSidebar(event.clientX - event.currentTarget.getBoundingClientRect().width / 2);
+  }
+
+  function handleResizeKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      const direction = event.key === 'ArrowLeft' ? -1 : 1;
+      resizeSidebar(sidebarWidth + direction * (event.shiftKey ? 24 : 12));
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      resizeSidebar(SIDEBAR_MIN_WIDTH);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      resizeSidebar(getSidebarMaxWidth());
+    }
+  }
+
+  function handleTouchStart(event: React.TouchEvent<HTMLDivElement>) {
+    touchStartX.current = event.changedTouches[0]?.clientX ?? null;
+  }
+
+  function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
+    const startX = touchStartX.current;
+    touchStartX.current = null;
+    if (startX === null || !isMobileLayout) return;
+    const endX = event.changedTouches[0]?.clientX;
+    if (endX === undefined) return;
+    const deltaX = endX - startX;
+    if (!mobileNavOpen && startX <= 24 && deltaX >= 72) setMobileNavOpen(true);
+    if (mobileNavOpen && deltaX <= -72) setMobileNavOpen(false);
+  }
+
   if (loading && !snapshot) {
     return (
       <div className="startup-state">
@@ -533,16 +661,38 @@ function ResearchWorkspace({ onReturnHome }: { onReturnHome: () => void }) {
   ).size;
 
   return (
-    <div className={`app-shell ${sidebarCollapsed ? 'sidebar-is-collapsed' : ''}`}>
-      <aside className="primary-sidebar" aria-label="Primary navigation">
+    <div
+      className={[
+        'app-shell',
+        sidebarCollapsed ? 'sidebar-is-collapsed' : '',
+        sidebarResizing ? 'sidebar-is-resizing' : '',
+        mobileNavOpen ? 'mobile-nav-open' : ''
+      ].filter(Boolean).join(' ')}
+      style={{ '--sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
+      {mobileNavOpen && isMobileLayout && (
+        <button
+          type="button"
+          className="sidebar-backdrop"
+          aria-label="Close navigation"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      )}
+      <aside
+        ref={sidebarRef}
+        id="primary-navigation"
+        className="primary-sidebar"
+        aria-label="Primary navigation"
+        aria-hidden={isMobileLayout && !mobileNavOpen ? true : undefined}
+      >
         <div className="sidebar-brand">
           <div className="brand-mark" aria-hidden="true"><Activity size={17} /></div>
-          {!sidebarCollapsed && (
-            <div className="brand-name">
-              <strong>SignalForge</strong>
-              <span>Research terminal</span>
-            </div>
-          )}
+          <div className="brand-name">
+            <strong>SignalForge</strong>
+            <span>Research terminal</span>
+          </div>
         </div>
         <div className="sidebar-section-label">{!sidebarCollapsed && 'Workspace'}</div>
         <nav className="sidebar-nav">
@@ -554,7 +704,10 @@ function ResearchWorkspace({ onReturnHome }: { onReturnHome: () => void }) {
                 type="button"
                 key={item.id}
                 className={`nav-item ${active ? 'nav-item-active' : ''}`}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setMobileNavOpen(false);
+                }}
                 aria-current={active ? 'page' : undefined}
                 aria-label={item.label}
                 title={item.label}
@@ -570,27 +723,68 @@ function ResearchWorkspace({ onReturnHome }: { onReturnHome: () => void }) {
             <span className={`status-dot ${originIsOfficial ? 'dot-positive' : 'dot-warning'}`} />
             {!sidebarCollapsed && <span>{datasetLabel}</span>}
           </div>
-          <button
-            type="button"
-            className="collapse-control"
-            onClick={() => setSidebarCollapsed((current) => !current)}
-            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {sidebarCollapsed ? <ChevronRight size={15} /> : <><ChevronLeft size={15} /><span>Collapse sidebar</span></>}
-          </button>
+          {!isMobileLayout && (
+            <button
+              type="button"
+              className="collapse-control"
+              onClick={() => {
+                if (sidebarCollapsed) {
+                  setSidebarCollapsed(false);
+                  setSidebarWidth(SIDEBAR_DEFAULT_WIDTH);
+                } else {
+                  setSidebarCollapsed(true);
+                  setSidebarWidth(SIDEBAR_MIN_WIDTH);
+                }
+              }}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Compact sidebar'}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Compact sidebar'}
+            >
+              {sidebarCollapsed ? <ChevronRight size={15} /> : <><ChevronLeft size={15} /><span>Compact sidebar</span></>}
+            </button>
+          )}
         </div>
       </aside>
+
+      <div
+        className="sidebar-resize-handle"
+        role="separator"
+        aria-label="Resize sidebar"
+        aria-orientation="vertical"
+        aria-controls="primary-navigation"
+        aria-valuemin={SIDEBAR_MIN_WIDTH}
+        aria-valuemax={getSidebarMaxWidth()}
+        aria-valuenow={sidebarWidth}
+        tabIndex={isMobileLayout ? -1 : 0}
+        onPointerDown={handleResizePointerDown}
+        onPointerMove={(event) => {
+          if (sidebarResizing) resizeSidebar(event.clientX - event.currentTarget.getBoundingClientRect().width / 2);
+        }}
+        onPointerUp={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+            event.currentTarget.releasePointerCapture(event.pointerId);
+          }
+          setSidebarResizing(false);
+        }}
+        onPointerCancel={() => setSidebarResizing(false)}
+        onDoubleClick={() => {
+          setSidebarCollapsed(false);
+          setSidebarWidth(SIDEBAR_DEFAULT_WIDTH);
+        }}
+        onKeyDown={handleResizeKeyDown}
+      />
 
       <div className="main-column">
         <header className="topbar">
           <button
             type="button"
             className="icon-button mobile-sidebar-toggle"
-            aria-label="Toggle navigation width"
-            onClick={() => setSidebarCollapsed((current) => !current)}
+            ref={mobileToggleRef}
+            aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
+            aria-controls="primary-navigation"
+            aria-expanded={mobileNavOpen}
+            onClick={() => setMobileNavOpen((current) => !current)}
           >
-            <Menu size={17} />
+            {mobileNavOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
           </button>
           <button
             type="button"

@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import {
   Activity,
   ArrowRight,
   BarChart3,
   FileSearch,
-  ShieldCheck
+  Menu,
+  ShieldCheck,
+  X
 } from 'lucide-react';
 import './landing.css';
 
@@ -33,6 +36,8 @@ const capabilities = [
 ];
 
 export default function LandingPage({ onOpenWorkspace }: LandingPageProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   return (
     <div className="landing-page">
       <header className="landing-header">
@@ -42,10 +47,27 @@ export default function LandingPage({ onOpenWorkspace }: LandingPageProps) {
             <strong>SignalForge</strong>
           </span>
         </a>
-        <nav className="landing-nav" aria-label="Main navigation">
-          <a href="#capabilities">Platform</a>
-          <a href="#method">How it works</a>
-          <button type="button" className="landing-nav-cta" onClick={onOpenWorkspace}>
+        <button
+          type="button"
+          className="landing-menu-toggle"
+          aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+          aria-controls="landing-navigation"
+          aria-expanded={mobileMenuOpen}
+          onClick={() => setMobileMenuOpen((current) => !current)}
+        >
+          {mobileMenuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+        </button>
+        <nav
+          id="landing-navigation"
+          className={`landing-nav ${mobileMenuOpen ? 'landing-nav-open' : ''}`}
+          aria-label="Main navigation"
+        >
+          <a href="#capabilities" onClick={() => setMobileMenuOpen(false)}>Platform</a>
+          <a href="#method" onClick={() => setMobileMenuOpen(false)}>How it works</a>
+          <button type="button" className="landing-nav-cta" onClick={() => {
+            setMobileMenuOpen(false);
+            onOpenWorkspace();
+          }}>
             Open workspace <ArrowRight size={15} aria-hidden="true" />
           </button>
         </nav>

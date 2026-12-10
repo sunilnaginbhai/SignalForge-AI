@@ -104,6 +104,10 @@
   transition: background-color var(--landing-motion), border-color var(--landing-motion);
 }
 
+.landing-menu-toggle {
+  display: none;
+}
+
 .landing-nav-cta:hover,
 .landing-primary-cta:hover,
 .landing-method-cta:hover {
@@ -531,23 +535,53 @@
   }
 
   .landing-header {
+    position: relative;
     height: 72px;
   }
 
+  .landing-menu-toggle {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--landing-line);
+    border-radius: 8px;
+    background: var(--landing-white);
+    color: var(--landing-ink);
+  }
+
   .landing-nav {
-    gap: 16px;
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 1px);
+    right: 0;
+    left: 0;
+    padding: 8px;
+    display: none;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0;
+    border: 1px solid var(--landing-line);
+    background: var(--landing-white);
+    box-shadow: 0 8px 20px rgb(19 40 61 / 10%);
+  }
+
+  .landing-nav.landing-nav-open {
+    display: flex;
   }
 
   .landing-nav > a {
-    display: none;
+    min-height: 44px;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--landing-line);
   }
 
   .landing-nav-cta {
-    min-height: 40px;
-    padding: 0 8px;
-    gap: 8px;
-    font-size: 13px;
-    white-space: nowrap;
+    min-height: 44px;
+    margin-top: 8px;
+    font-size: 15px;
   }
 
   .landing-hero {
@@ -639,6 +673,24 @@
     width: calc(100% - 28px);
   }
 
+  .landing-brand-name strong {
+    font-size: 17px;
+  }
+
+  .landing-hero h1 {
+    font-size: clamp(42px, 13vw, 52px);
+    letter-spacing: -0.055em;
+  }
+
+  .landing-intro {
+    font-size: 17px;
+    line-height: 1.55;
+  }
+
+  .landing-product-caption {
+    font-size: 13px;
+  }
+
   .landing-actions {
     align-items: flex-start;
     flex-direction: column;
@@ -655,6 +707,33 @@
 
   .landing-method-cta {
     grid-column: 1;
+  }
+}
+
+@media (max-width: 374px) {
+  .landing-header,
+  .landing-hero,
+  .landing-capabilities,
+  .landing-method,
+  .landing-footer {
+    width: calc(100% - 24px);
+  }
+
+  .landing-hero {
+    padding-top: 40px;
+  }
+
+  .landing-hero h1 {
+    font-size: 40px;
+  }
+
+  .landing-disclosure {
+    align-items: flex-start;
+    font-size: 14px;
+  }
+
+  .landing-proofline {
+    gap: 10px 16px;
   }
 }
 

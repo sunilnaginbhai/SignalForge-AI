@@ -51,18 +51,21 @@ the research canvas remains light and quiet.
 ## Layout
 
 ```text
-┌ 220px ink navigation         ┬──── 56px top bar ─────────────────────────┐
-│ Research sections           ├─ safety notice and compact metrics ───────┤
-│                             ├─ searchable, sortable universe ┬──────────┤
-│                             │ selected research workspace     │ evidence │
-│                             │                                 │ inspector│
-└─────────────────────────────┴─────────────────────────────────┴──────────┘
+┌ 200–420px resizable navigation ┆ ┬──── 56px top bar ────────────────────┐
+│ Research sections               ┆ ├─ safety notice and compact metrics ┤
+│                                 ┆ ├─ searchable, sortable universe ────┤
+│                                 ┆ │ selected research workspace          │
+│                                 ┆ │                                      │
+└─────────────────────────────────┴─┴──────────────────────────────────────┘
 ```
 
 The company watchlist stays available above the selected research view. The
 inspector follows that context with verified citations, source documents, or
-firewall audit details. At narrower widths, the inspector moves below the
-workspace and the navigation becomes a labeled icon rail.
+firewall audit details. The desktop sidebar defaults to 260px, can be resized
+between 200px and 420px, and remembers its width. At widths below 1024px, the
+sidebar becomes a touch-friendly drawer with a backdrop; the inspector moves
+below the workspace. Large tables scroll within their own containers, while
+charts resize with their available content width.
 
 ## Interaction and data rules
 
