@@ -16,6 +16,7 @@ import {
   FileSearch,
   FileUp,
   Menu,
+  Moon,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -23,6 +24,7 @@ import {
   TableProperties,
   TrendingDown,
   TrendingUp,
+  Sun,
   X,
   Zap
 } from 'lucide-react';
@@ -49,6 +51,7 @@ const SectorExposureChart = lazy(() =>
 type TabKey = 'debate' | 'forecast' | 'firewall' | 'shock' | 'portfolio';
 type WatchSortKey = 'code' | 'sector' | 'probability' | 'volatility' | 'direction';
 type FirewallFilter = 'ALL' | 'VERIFIED' | 'SOURCE_MATCHED' | 'QUARANTINED';
+type Theme = 'light' | 'dark';
 
 const NAV_ITEMS: Array<{ id: TabKey; label: string; icon: typeof Activity }> = [
   { id: 'debate', label: 'Agent research', icon: Activity },
@@ -146,6 +149,9 @@ function ChartLoadingState({ label }: { label: string }) {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState<Theme>(() =>
+    window.localStorage.getItem('signalforge-theme') === 'dark' ? 'dark' : 'light'
+  );
   const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -218,6 +224,14 @@ export default function App() {
   useEffect(() => {
     void loadDashboard();
   }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem('signalforge-theme', theme);
+    const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const backgroundColor = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
+    if (themeColor) themeColor.content = backgroundColor;
+  }, [theme]);
 
   const selectedAnalysis = useMemo(() => {
     if (!snapshot) return undefined;
@@ -420,6 +434,16 @@ export default function App() {
             </span>
             <span className="topbar-cutoff">Cutoff <strong>{datasetInfo.cutoffDate}</strong></span>
             <span className="engine-indicator"><span className="status-dot dot-positive" />{snapshot.engineMode}</span>
+            <button
+              type="button"
+              className="icon-button theme-toggle"
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              aria-pressed={theme === 'dark'}
+              onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
+            >
+              {theme === 'dark' ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+            </button>
             <label className="icon-button import-control" title="Load dataset JSON">
               <FileUp size={16} aria-hidden="true" />
               <span className="sr-only">Load dataset JSON</span>
@@ -715,7 +739,13 @@ function ForecastView({
     { label: 'Period price return', value: forecast.factors.periodReturnPct, suffix: '%', signed: true },
     { label: 'Average daily volume', value: forecast.factors.averageDailyVolume, suffix: '', signed: false },
     { label: 'Average daily range', value: forecast.factors.averageDailyRangePct, suffix: '%', signed: false },
-    { label: 'Latest close', value: forecast.latestPrice, suffix: '', signed: false }
+    {
+      label: 'Latest close',
+      value: forecast.latestPrice,
+      suffix: '',
+      signed: false,
+      display: forecast.latestPrice.toFixed(2)
+    }
   ];
   return (
     <div className="analysis-content">
@@ -750,7 +780,7 @@ function ForecastView({
                   ? 'Not available'
                   : factor.value === null
                     ? 'Not available'
-                    : <>{factor.signed && factor.value > 0 ? '+' : ''}{factor.value}{factor.suffix}</>}
+                    : <>{factor.signed && factor.value > 0 ? '+' : ''}{factor.display ?? factor.value}{factor.suffix}</>}
               </strong>
             </div>
           ))}
@@ -997,7 +1027,7 @@ function PortfolioView({ portfolio }: { portfolio: DashboardSnapshot['portfolio'
               <div className="allocation-legend" aria-label="Allocation chart legend">
                 {allocationData.map((item, index) => (
                   <div key={item.name}>
-                    <i style={{ backgroundColor: item.name === 'Cash' ? '#555C62' : ALLOCATION_COLORS[index % ALLOCATION_COLORS.length] }} />
+                    <i style={{ backgroundColor: item.name === 'Cash' ? 'var(--chart-cash)' : ALLOCATION_COLORS[index % ALLOCATION_COLORS.length] }} />
                     <strong>{item.name}</strong>
                     <span>{item.value.toFixed(1)}%</span>
                   </div>

@@ -116,6 +116,11 @@ describe('SignalForge AI — Core Safety, Verification, Forecasting & Portfolio'
     expect(analysis?.debate.verifiedClaims.some((claim) => claim.agent === 'BULL')).toBe(true);
     expect(analysis?.debate.verifiedClaims.some((claim) => claim.agent === 'BEAR')).toBe(true);
     expect(analysis?.debate.verifiedClaims.some((claim) => claim.agent === 'RISK')).toBe(true);
+    expect(
+      analysis?.debate.verifiedClaims.some((claim) =>
+        /verified filing states|verified transcript states/i.test(claim.statement)
+      )
+    ).toBe(false);
   });
 
   it('2. Evidence Firewall quarantines prompt injections, coordinated hype clusters, and unverified rumours', () => {

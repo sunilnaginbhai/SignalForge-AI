@@ -90,12 +90,12 @@ export function PriceHistoryChart({ analysis }: { analysis: CompanyAnalysisBundl
             margin={{ top: 10, right: 12, bottom: 3, left: 2 }}
             accessibilityLayer
           >
-            <CartesianGrid vertical={false} stroke="#2B2E32" strokeDasharray="2 4" />
+            <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="2 4" />
             <XAxis
               dataKey="date"
               tickFormatter={(value: string) => value.slice(5)}
-              tick={{ fill: '#9299A0', fontSize: 12 }}
-              axisLine={{ stroke: '#3A3E42' }}
+              tick={{ fill: 'var(--chart-axis)', fontSize: 12 }}
+              axisLine={{ stroke: 'var(--border-strong)' }}
               tickLine={false}
               minTickGap={30}
             />
@@ -103,14 +103,14 @@ export function PriceHistoryChart({ analysis }: { analysis: CompanyAnalysisBundl
               width={42}
               domain={['auto', 'auto']}
               tickFormatter={(value: number) => value.toFixed(0)}
-              tick={{ fill: '#9299A0', fontSize: 12 }}
+              tick={{ fill: 'var(--chart-axis)', fontSize: 12 }}
               axisLine={false}
               tickLine={false}
               tickCount={5}
             />
-            <ReferenceLine y={100} stroke="#5B6268" strokeDasharray="3 4" />
+            <ReferenceLine y={100} stroke="var(--chart-axis)" strokeDasharray="3 4" />
             <Tooltip
-              cursor={{ stroke: '#788188', strokeDasharray: '3 3' }}
+              cursor={{ stroke: 'var(--chart-cursor)', strokeDasharray: '3 3' }}
               content={({ active, payload, label }) => {
                 if (!active || !payload?.length) return null;
                 return (
@@ -132,10 +132,10 @@ export function PriceHistoryChart({ analysis }: { analysis: CompanyAnalysisBundl
               type="monotone"
               dataKey="security"
               name={analysis.company.code}
-              stroke={securityUp ? '#79C5A7' : '#E08B80'}
+              stroke={securityUp ? 'var(--positive)' : 'var(--negative)'}
               strokeWidth={2.2}
               dot={false}
-              activeDot={{ r: 4, strokeWidth: 1, stroke: '#101214' }}
+              activeDot={{ r: 4, strokeWidth: 1, stroke: 'var(--background)' }}
               isAnimationActive={!reducedMotion}
               animationDuration={700}
               animationEasing="ease-out"
@@ -145,11 +145,11 @@ export function PriceHistoryChart({ analysis }: { analysis: CompanyAnalysisBundl
                 type="monotone"
                 dataKey="benchmark"
                 name={analysis.forecast.benchmarkLabel}
-                stroke="#8A9299"
+                stroke="var(--chart-neutral)"
                 strokeWidth={1.6}
                 strokeDasharray="4 3"
                 dot={false}
-                activeDot={{ r: 3, strokeWidth: 1, stroke: '#101214' }}
+                activeDot={{ r: 3, strokeWidth: 1, stroke: 'var(--background)' }}
                 isAnimationActive={!reducedMotion}
                 animationDuration={700}
                 animationEasing="ease-out"
@@ -186,7 +186,7 @@ export function PortfolioAllocationChart({
             innerRadius="60%"
             outerRadius="88%"
             paddingAngle={1}
-            stroke="#191C1F"
+            stroke="var(--surface)"
             strokeWidth={2}
             isAnimationActive={!reducedMotion}
             animationDuration={700}
@@ -195,7 +195,7 @@ export function PortfolioAllocationChart({
             {data.map((item, index) => (
               <Cell
                 key={item.name}
-                fill={item.name === 'Cash' ? '#555C62' : ALLOCATION_COLORS[index % ALLOCATION_COLORS.length]}
+                fill={item.name === 'Cash' ? 'var(--chart-cash)' : ALLOCATION_COLORS[index % ALLOCATION_COLORS.length]}
               />
             ))}
           </Pie>
@@ -242,13 +242,13 @@ export function SectorExposureChart({
     >
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <BarChart data={exposures} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 2 }} accessibilityLayer>
-          <CartesianGrid horizontal={false} stroke="#2B2E32" strokeDasharray="2 4" />
+          <CartesianGrid horizontal={false} stroke="var(--chart-grid)" strokeDasharray="2 4" />
           <XAxis
             type="number"
             domain={[0, 'dataMax']}
             tickFormatter={(value: number) => `${value}%`}
-            tick={{ fill: '#9299A0', fontSize: 12 }}
-            axisLine={{ stroke: '#3A3E42' }}
+            tick={{ fill: 'var(--chart-axis)', fontSize: 12 }}
+            axisLine={{ stroke: 'var(--border-strong)' }}
             tickLine={false}
             tickCount={5}
           />
@@ -256,12 +256,12 @@ export function SectorExposureChart({
             type="category"
             dataKey="sector"
             width={96}
-            tick={{ fill: '#C4C9CD', fontSize: 13 }}
+            tick={{ fill: 'var(--secondary)', fontSize: 13 }}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
-            cursor={{ fill: '#222629' }}
+            cursor={{ fill: 'var(--surface-hover)' }}
             content={({ active, payload, label }) => {
               if (!active || !payload?.length) return null;
               const exposure = Number(payload.find((item) => item.dataKey === 'weightPct')?.value ?? 0);
@@ -278,7 +278,7 @@ export function SectorExposureChart({
           <Bar
             dataKey="weightPct"
             name="Exposure"
-            fill="#79C5A7"
+            fill="var(--primary)"
             radius={[0, 3, 3, 0]}
             isAnimationActive={!reducedMotion}
             animationDuration={650}
@@ -286,7 +286,7 @@ export function SectorExposureChart({
           <Bar
             dataKey="limitPct"
             name="Limit"
-            fill="#454C51"
+            fill="var(--chart-neutral)"
             radius={[0, 3, 3, 0]}
             isAnimationActive={!reducedMotion}
             animationDuration={650}

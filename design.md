@@ -7,24 +7,28 @@ visible without competing with analysis.
 
 ## Palette and type
 
-The interface tokens live in `client/src/index.css`.
+The interface tokens live in `client/src/index.css`. Light is the default
+theme; the top-bar control switches to the persisted dark theme.
 
-| Role | Color |
-| --- | --- |
-| Application background | `#101214` |
-| Sidebar | `#141618` |
-| Surface | `#191C1F` |
-| Border | `#2B2E32` |
-| Primary text | `#F1F3F5` |
-| Secondary text | `#9299A0` |
-| Verified / positive | `#79C5A7` |
-| Negative | `#E08B80` |
-| Warning | `#D7B275` |
+| Role | Light | Dark |
+| --- | --- | --- |
+| Background | `#F8FAFC` | `#0B1120` |
+| Sidebar | `#FFFFFF` | `#0F172A` |
+| Surface | `#FFFFFF` | `#111827` |
+| Border | `#E2E8F0` | `#1E293B` |
+| Primary text | `#0F172A` | `#F8FAFC` |
+| Secondary text | `#64748B` | `#94A3B8` |
+| Primary | `#2563EB` | `#2563EB` |
+| Primary hover / navy | `#1D4ED8` / `#1E3A8A` | `#1D4ED8` / `#1E3A8A` |
+| Positive / negative / warning | `#16A34A` / `#DC2626` / `#D97706` | Same semantics, contrast-adjusted text |
 
 Use Inter for interface text and IBM Plex Mono for financial figures, dates,
 security codes, and document identifiers. Keep body text comfortably readable
 at 12px or larger, evidence left-aligned, and numbers tabular. Use color only
-to communicate direction, severity, or verification state.
+to communicate direction, severity, or verification state. The brand is blue;
+green and red are reserved for meaningful market or audit states. Surfaces use
+solid fills, subtle borders, and restrained radii without decorative gradients
+or glow effects.
 
 ## Layout
 

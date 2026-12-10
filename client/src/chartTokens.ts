@@ -1,10 +1,10 @@
 export const ALLOCATION_COLORS = [
-  '#79C5A7',
-  '#69AE91',
-  '#55977D',
-  '#8BC7AA',
-  '#477B65',
-  '#A2D6BA',
-  '#3E6A59',
-  '#B4DDC8'
+  'var(--chart-series-1)',
+  'var(--chart-series-2)',
+  'var(--chart-series-3)',
+  'var(--chart-series-4)',
+  'var(--chart-series-5)',
+  'var(--chart-series-6)',
+  'var(--chart-series-7)',
+  'var(--chart-series-8)'
 ];

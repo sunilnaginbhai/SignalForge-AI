@@ -34,8 +34,8 @@ function buildDeterministicClaims(
   plainLanguageExplanation: string;
   candidateClaims: ResearchClaim[];
 } {
-  const filing = companyDocs.find((d) => d.kind === 'FILING') ?? companyDocs[0];
-  const transcript = companyDocs.find((d) => d.kind === 'EARNINGS_TRANSCRIPT') ?? companyDocs[1] ?? filing;
+  const filing = companyDocs.find((d) => d.kind === 'FILING');
+  const transcript = companyDocs.find((d) => d.kind === 'EARNINGS_TRANSCRIPT');
   const notice = companyDocs.find((d) => d.kind === 'EXCHANGE_NOTICE' || d.kind === 'NEWS_RSS');
   const macro = macroDocs[0];
 
@@ -44,10 +44,10 @@ function buildDeterministicClaims(
   const nextId = (prefix: string) => `${company.code}-${prefix}-${seq++}`;
 
   const historicalSourceDoc = companyDocs.find(
-    (document) => document.kind === 'HISTORICAL_MARKET_DATA' && document.source !== 'SignalForge calculation from Yahoo Finance CSV'
+    (document) => document.docId === `YAHOO-${company.code}-LATEST`
   );
   const historicalMetricsDoc = companyDocs.find(
-    (document) => document.kind === 'HISTORICAL_MARKET_DATA' && document.source === 'SignalForge calculation from Yahoo Finance CSV'
+    (document) => document.docId === `SIGNALFORGE-${company.code}-METRICS`
   );
   if (historicalSourceDoc) {
     const quote = historicalSourceDoc.passage;
