@@ -147,6 +147,18 @@ Fundamental, Technical, Fact Checker, and standalone Risk Manager agents with
 structured rebuttal rounds are not implemented yet. Do not describe this
 prototype as an autonomous multi-agent desk.
 
+## How to inspect a research claim
+
+Start with the [citation validator](./server/src/citations/citations.ts) and the [research tests](./tests/signalforge.test.ts). In this illustrative example, a synthetic document dated 10 June contains the sentence “The board approved the proposal.” The research cutoff is 12 June.
+
+| Candidate | What the checks can establish |
+| --- | --- |
+| Same document and source, dated 10 June, quoting “The board approved the proposal.” | The date and quote checks pass. Other checks still apply. |
+| Same document, quoting “The board rejected the proposal.” | The quoted text is absent. |
+| Exact quote from a document dated 13 June | The document falls after the cutoff. |
+
+A matching passage establishes what the document says. The publisher and the claim itself still need independent verification.
+
 ## Evidence and integrity semantics
 
 - The firewall checks local metadata, cutoff dates, known phrase patterns,
